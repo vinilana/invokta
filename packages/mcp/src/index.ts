@@ -58,6 +58,15 @@ export type {
   McpToolContentWarning,
   McpToolContentWarningCode,
 } from "./tool-content.js";
+export {
+  createMcpSkills,
+  type McpSkills,
+  McpSkillsError,
+  type McpSkillsOptions,
+  type McpSkillSummary,
+  type McpSkillWarning,
+} from "./skills.js";
+export { loadMcpSkills } from "./skills-node.js";
 export { toMcpToolName } from "./tool-name.js";
 export { createMcpHttpHandler, type McpHttpHandler } from "./web.js";
 
@@ -69,12 +78,15 @@ import {
   snapshotVisibility,
 } from "./protocol-server.js";
 import { preserveFalsyRequestIds } from "./request-id-transport.js";
+import { type McpSkills, snapshotSkills } from "./skills.js";
 
 export interface ServeMcpStdioOptions {
   readonly principal?: Principal | null;
   readonly maxReadBufferBytes?: number;
   /** Lists and serves only the capabilities visible to `principal`. */
   readonly visibility?: McpCapabilityVisibility;
+  /** Skills served next to the tools over MCP (ADR 0057). */
+  readonly skills?: McpSkills;
 }
 
 const DEFAULT_MAX_READ_BUFFER_BYTES = 10 * 1024 * 1024;
@@ -153,6 +165,7 @@ export async function serveMcpStdio<Capabilities extends CapabilityMap>(
     throw new TypeError("maxReadBufferBytes must be a positive safe integer.");
   }
   const visibility = snapshotVisibility(options.visibility);
+  const skills = snapshotSkills(options.skills);
   const principal = options.principal ?? null;
   const visible = optionalVisible(bindVisibility(visibility, principal));
   let handle: StdioServerHandle | undefined;
@@ -232,6 +245,7 @@ export async function serveMcpStdio<Capabilities extends CapabilityMap>(
           principal,
           source: "mcp-stdio",
           ...visible,
+          ...(skills === undefined ? {} : { skills }),
         }),
       { transport: preserveFalsyRequestIds(transport), onerror },
     );

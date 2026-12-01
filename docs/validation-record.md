@@ -616,3 +616,19 @@ validation with `-32602`, and the web portability simulation resolves the
 from the same HTTP handler and stdio adapter, including progress and the falsy
 request IDs `0` and `""`. The examples keep the 1.32.2 SDK as clients.
 
+## Skills over MCP (2026-12-01)
+
+ADR 0057 serves agent skills with the official SDK's
+`io.modelcontextprotocol/skills` extension (SEP-2640) from
+`@modelcontextprotocol/server/ext/skills` 2.4.0, the same pinned SDK as ADR
+0056. The review covered the extension's catalog rules (folder name equals the
+frontmatter `name`, 512 files and 16 MiB per skill, symlinks skipped), the
+digest check on every file read, and the experimental status of its server
+wiring, which stays behind the opaque `McpSkills` handle.
+
+New tests list, get, read, and verify skills with the SDK's `SkillsClient`
+over HTTP on `2026-07-28` and over stdio from a folder, read a skill file as a
+resource from a `2025-11-25` client, check that an unauthenticated
+`skills/list` is refused with 401, and cover invalid options, strict loading,
+warnings, and symlinked files. The web portability simulation serves a skill
+from `@invokta/mcp/web` under the `workerd` condition.

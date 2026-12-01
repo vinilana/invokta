@@ -10,13 +10,16 @@ import {
   type Principal,
 } from "@invokta/core";
 import {
+  McpServer,
   ProtocolError,
   ProtocolErrorCode,
-  Server,
+  type Server,
 } from "@modelcontextprotocol/server";
+import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 
 import { createProgressForwarder, readProgressToken } from "./progress.js";
 import { protocolVersionFor } from "./protocol-version.js";
+import { attachSkills } from "./skills.js";
 import {
   createMcpToolCatalogReport,
   createMcpToolResult,
@@ -96,6 +99,8 @@ interface McpServerOptions {
    * notification now. While it returns `false`, at most one report is held.
    */
   readonly canSendProgress?: () => boolean;
+  /** A skill catalog served next to the tools (ADR 0057). */
+  readonly skills?: SkillCatalog;
 }
 
 interface McpObjectSchema extends Readonly<Record<string, unknown>> {
@@ -334,10 +339,12 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
   options: McpServerOptions,
   catalog: McpToolCatalog<Capabilities> = createMcpToolCatalog(engine),
 ): Server {
-  const server = new Server(
-    { name: engine.name, version: engine.version },
-    { capabilities: { tools: {} } },
-  );
+  // The tool handlers stay on the low-level server so capability Standard
+  // JSON Schemas remain authoritative (ADR 0056); the high-level wrapper only
+  // carries the skills extension's resource template (ADR 0057).
+  const mcp = new McpServer({ name: engine.name, version: engine.version });
+  const server = mcp.server;
+  server.registerCapabilities({ tools: {} });
 
   const visible = options.visible;
   server.setRequestHandler("tools/list", () => ({
@@ -403,5 +410,6 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
     }
   });
 
+  attachSkills(mcp, options.skills);
   return server;
 }

@@ -128,6 +128,56 @@ await serveMcpHttp(engine, {
 });
 ```
 
+## Serving skills
+
+An engine can publish agent skills next to its tools with the MCP skills
+extension (SEP-2640): a skill is a folder with a `SKILL.md` whose frontmatter
+names it and says when to use it, plus any supporting files. Clients load each
+description up front and read the rest only when the task calls for it
+([ADR 0057](../../docs/adr/0057-skills-over-mcp.md)).
+
+```text
+skills/
+  refund-policy/
+    SKILL.md
+    references/limits.md
+```
+
+```md
+---
+name: refund-policy
+description: Decide whether an order qualifies for a refund before calling orders_refund.
+---
+
+# Refund policy
+
+Check the order age, then read [the limits](references/limits.md).
+```
+
+```ts
+import { loadMcpSkills, serveMcpHttp } from "@invokta/mcp";
+
+const skills = await loadMcpSkills("./skills", { strict: true });
+await serveMcpHttp(engine, { auth: { mode: "required", authenticate }, skills });
+```
+
+`loadMcpSkills` reads a folder on Node.js; `createMcpSkills(files)` builds the
+same catalog from a record of paths to text or bytes and is also exported by
+`@invokta/mcp/web`. `serveMcpStdio`, `serveMcpHttp`, and `createMcpHttpHandler`
+accept the catalog as `skills`. Clients on revision `2026-07-28` use
+`skills/list`, `skills/get`, and `resources/directory/read`, and verify each
+file against its published size and SHA-256 digest; `2025-11-25` clients read
+the same `skill://` files with `resources/read`.
+
+A skill's folder name must equal its `name`, and a skill holds at most 512
+files and 16 MiB. A skill that breaks a rule is skipped and reported to
+`onWarning`; `strict: true` rejects the load with an `McpSkillsError` listing
+every problem. A folder catalog skips a skill that contains a symlink and
+re-reads files from disk, checked against their digests. `prefix: "acme"`
+serves `skill://acme/<skill>/…`. Skills sit behind the same authentication as
+tools, but `visibility` filters tools only: every caller of an endpoint sees
+the same skills.
+
 ## Serving from a Web-standard runtime
 
 ```ts
