@@ -6,10 +6,12 @@ import {
   defineCapability,
   type ExecutionContext,
 } from "@invokta/core";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import type { Transport } from "@modelcontextprotocol/client";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { Server } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -848,8 +850,10 @@ describe("MCP stateless Streamable HTTP", () => {
     expect(get.headers.get("allow")).toBe("POST");
     expect(deletion.status).toBe(405);
     expect(unsupported.status).toBe(400);
+    // An unknown revision is not a 2025-era request, so the 2026-07-28
+    // envelope validation answers it.
     expect(await json(unsupported)).toMatchObject({
-      error: { code: -32000 },
+      error: { code: -32602 },
     });
   });
 

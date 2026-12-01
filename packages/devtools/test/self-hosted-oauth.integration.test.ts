@@ -347,8 +347,15 @@ describe("official self-hosted OAuth devtools homologation", () => {
     expect(callbackResult.url.searchParams.get("state")).toBe(state);
     const code = callbackResult.url.searchParams.get("code");
     expect(code).not.toBeNull();
+    // The provider advertises RFC 9207, so the callback names its issuer.
+    const issuer = callbackResult.url.searchParams.get("iss");
+    expect(issuer).not.toBeNull();
 
-    const summary = await controller.completeOAuth(state, code ?? "");
+    const summary = await controller.completeOAuth(
+      state,
+      code ?? "",
+      issuer ?? undefined,
+    );
     expect(summary).toMatchObject({
       transport: "http",
       server: { name: "auth-self-hosted-oauth-engine" },

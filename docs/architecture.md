@@ -394,8 +394,8 @@ without failing; the core and its contracts gain no MCP concept.
 
 **AE-MCP-02 — Isolated SDK.** `@invokta/mcp` encapsulates the official SDK and
 MUST NOT leak its types through the public API or copy it into the core. The
-baseline revision is `2025-11-25`; the approved version is recorded in ADR 0006
-and the lockfile. Valid request IDs retain their protocol identity, including
+baseline revision is `2025-11-25`, and revision `2026-07-28` is served
+alongside it; the approved version is recorded in ADR 0056 and the lockfile. Valid request IDs retain their protocol identity, including
 numeric zero and the empty string, and cancellation MUST reach only the request
 identified by the notification.
 
@@ -467,7 +467,7 @@ percent encoding, a query, a fragment, and absolute-form targets are rejected.
 A configured mount path is validated before listening: an absolute path of
 unreserved ASCII segments, at most 256 bytes, without a dot segment, an empty
 segment, percent encoding, a query, a fragment, or a trailing slash, whose final
-segment is `mcp` (ADR 0039). The `2025-11-25` profile accepts exactly one top-level JSON-RPC message
+segment is `mcp` (ADR 0039). Both protocol eras accept exactly one top-level JSON-RPC message
 and rejects every top-level array before SDK dispatch. `Accept` must contain the
 exact `application/json` and `text/event-stream` media ranges with positive
 quality. After successful authentication, exactly one raw `Content-Type` header

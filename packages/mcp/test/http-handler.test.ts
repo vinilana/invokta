@@ -4,8 +4,10 @@ import {
   defineCapability,
   type ExecutionContext,
 } from "@invokta/core";
-import { getOAuthProtectedResourceMetadataUrl } from "@modelcontextprotocol/sdk/server/auth/router.js";
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import {
+  getOAuthProtectedResourceMetadataUrl,
+  Server,
+} from "@modelcontextprotocol/server";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 

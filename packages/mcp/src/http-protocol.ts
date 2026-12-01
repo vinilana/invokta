@@ -7,9 +7,13 @@
  * `McpHttpRequestFacts`.
  */
 import type { CapabilityMap, Engine, Principal } from "@invokta/core";
-import type { WebStandardStreamableHTTPServerTransportOptions } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { OAuthProtectedResourceMetadataSchema } from "@modelcontextprotocol/sdk/shared/auth.js";
+import { OAuthProtectedResourceMetadataSchema } from "@modelcontextprotocol/core";
+import {
+  createMcpHandler,
+  isLegacyRequest,
+  type Server,
+  WebStandardStreamableHTTPServerTransport,
+} from "@modelcontextprotocol/server";
 
 import { requestsProgressNotifications } from "./progress.js";
 import {
@@ -959,11 +963,6 @@ export function createMcpHttpProtocol<Capabilities extends CapabilityMap>(
       // Only a tools/call carrying a usable progress token is answered with a
       // request-scoped SSE stream; every other message keeps the JSON body.
       const progressStream = requestsProgressNotifications(parsedBody);
-      const statelessTransportOptions: WebStandardStreamableHTTPServerTransportOptions =
-        { enableJsonResponse: !progressStream };
-      const transport = new WebStandardStreamableHTTPServerTransport(
-        statelessTransportOptions,
-      );
       const sdkHeaders = new Headers(facts.headers);
       sdkHeaders.set("accept", "application/json, text/event-stream");
       sdkHeaders.set("content-type", "application/json");
@@ -971,10 +970,19 @@ export function createMcpHttpProtocol<Capabilities extends CapabilityMap>(
         new URL(path, `http://${authority}`).href,
         { method: "POST", headers: sdkHeaders, signal: facts.signal },
       );
-      await protocolServer.connect(preserveFalsyRequestIds(transport));
-      const sdkResponse = await transport.handleRequest(sdkRequest, {
-        parsedBody,
-      });
+      const sdkResponse = (await isLegacyRequest(sdkRequest, parsedBody))
+        ? await serveLegacyRequest(
+            protocolServer,
+            sdkRequest,
+            parsedBody,
+            progressStream,
+          )
+        : await serveModernRequest(
+            protocolServer,
+            sdkRequest,
+            parsedBody,
+            progressStream,
+          );
       if (progressStream && isEventStream(sdkResponse)) {
         const relay = relayProgressStream(
           sdkResponse.body as ReadableStream<Uint8Array>,
@@ -1013,4 +1021,42 @@ export function createMcpHttpProtocol<Capabilities extends CapabilityMap>(
       if (!streaming) await closeProtocolServer();
     }
   }
+}
+
+/**
+ * Serves one 2025-era request statelessly, the way every revision before
+ * 2026-07-28 was served (ADR 0006): a fresh transport per request, a JSON
+ * body unless the request asks for progress.
+ */
+async function serveLegacyRequest(
+  protocolServer: Server,
+  request: Request,
+  parsedBody: unknown,
+  progressStream: boolean,
+): Promise<Response> {
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    enableJsonResponse: !progressStream,
+  });
+  await protocolServer.connect(preserveFalsyRequestIds(transport));
+  return transport.handleRequest(request, { parsedBody });
+}
+
+/**
+ * Serves one 2026-07-28 request through the SDK's per-request entry (ADR
+ * 0056). The entry only classifies, validates the envelope, and dispatches;
+ * every boundary check has already run. It never serves 2025-era traffic,
+ * which the caller routes to `serveLegacyRequest`.
+ */
+async function serveModernRequest(
+  protocolServer: Server,
+  request: Request,
+  parsedBody: unknown,
+  progressStream: boolean,
+): Promise<Response> {
+  const handler = createMcpHandler(() => protocolServer, {
+    legacy: "reject",
+    responseMode: progressStream ? "sse" : "auto",
+    keepAliveMs: 0,
+  });
+  return handler.fetch(request, { parsedBody });
 }

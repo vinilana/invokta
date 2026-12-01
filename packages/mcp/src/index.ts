@@ -2,9 +2,15 @@ import process from "node:process";
 import type { Writable } from "node:stream";
 
 import type { CapabilityMap, Engine, Principal } from "@invokta/core";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { serializeMessage } from "@modelcontextprotocol/sdk/shared/stdio.js";
-import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
+import {
+  type JSONRPCMessage,
+  serializeMessage,
+} from "@modelcontextprotocol/server";
+import {
+  type StdioServerHandle,
+  StdioServerTransport,
+  serveStdio,
+} from "@modelcontextprotocol/server/stdio";
 
 export {
   beginMcpOAuthAuthorization,
@@ -25,6 +31,7 @@ export {
   type McpOAuthAuthorizationOptions,
   type McpOAuthClientAuthentication,
   type McpOAuthClientTarget,
+  type McpOAuthFinishOptions,
   type McpOAuthInspection,
   type McpOAuthStep,
   type McpOAuthStepName,
@@ -41,8 +48,6 @@ export {
   type ServeMcpHttpOptions,
   serveMcpHttp,
 } from "./http.js";
-export { createMcpHttpHandler, type McpHttpHandler } from "./web.js";
-export { toMcpToolName } from "./tool-name.js";
 export {
   type McpCapabilityVisibility,
   McpToolNameCollisionError,
@@ -53,6 +58,8 @@ export type {
   McpToolContentWarning,
   McpToolContentWarningCode,
 } from "./tool-content.js";
+export { toMcpToolName } from "./tool-name.js";
+export { createMcpHttpHandler, type McpHttpHandler } from "./web.js";
 
 import {
   bindVisibility,
@@ -79,6 +86,7 @@ class CallbackStdioServerTransport extends StdioServerTransport {
   constructor(
     private readonly output: Writable,
     maxReadBufferBytes: number,
+    private readonly onClosed: () => void,
   ) {
     super(process.stdin, output, { maxBufferSize: maxReadBufferBytes });
   }
@@ -108,6 +116,7 @@ class CallbackStdioServerTransport extends StdioServerTransport {
 
   private async closeOnce(): Promise<void> {
     await super.close();
+    this.onClosed();
     if (!this.output.destroyed) {
       // Writable.destroy() does not interrupt an active libuv pipe write.
       const nativeHandle =
@@ -124,6 +133,9 @@ class CallbackStdioServerTransport extends StdioServerTransport {
     while (this.pendingSends.size > 0) {
       await Promise.allSettled([...this.pendingSends]);
     }
+    // The SDK keeps this listener to swallow late write errors; the adapter
+    // contains those itself and leaves the process streams as it found them.
+    this.output.off("error", this._onstdouterror);
   }
 }
 
@@ -142,14 +154,18 @@ export async function serveMcpStdio<Capabilities extends CapabilityMap>(
   }
   const visibility = snapshotVisibility(options.visibility);
   const principal = options.principal ?? null;
-  const server = createMcpServer(engine, {
-    principal,
-    source: "mcp-stdio",
-    ...optionalVisible(bindVisibility(visibility, principal)),
-  });
+  const visible = optionalVisible(bindVisibility(visibility, principal));
+  let handle: StdioServerHandle | undefined;
+  let readBufferFailure: Error | undefined;
   const transport = new CallbackStdioServerTransport(
     process.stdout,
     maxReadBufferBytes,
+    () => {
+      requestClose(readBufferFailure);
+      if (readBufferFailure !== undefined && !process.stdin.destroyed) {
+        process.stdin.destroy();
+      }
+    },
   );
   let resolveLifetime!: (failure: Error | undefined) => void;
   const lifetime = new Promise<Error | undefined>((resolve) => {
@@ -168,7 +184,9 @@ export async function serveMcpStdio<Capabilities extends CapabilityMap>(
     closeRequested = true;
     closing = (async () => {
       try {
-        await server.close();
+        await handle?.close();
+        // The entry does not wait for a transport that closed itself.
+        await transport.close();
         resolveLifetime(
           failure === undefined || isBrokenPipe(failure) ? undefined : failure,
         );
@@ -190,8 +208,7 @@ export async function serveMcpStdio<Capabilities extends CapabilityMap>(
     requestClose(error);
   }
 
-  let readBufferFailure: Error | undefined;
-  server.onerror = (error) => {
+  const onerror = (error: Error): void => {
     if (
       error.message ===
       `ReadBuffer exceeded maximum size of ${maxReadBufferBytes} bytes`
@@ -202,19 +219,22 @@ export async function serveMcpStdio<Capabilities extends CapabilityMap>(
       );
     }
   };
-  server.onclose = () => {
-    requestClose(readBufferFailure);
-    if (readBufferFailure !== undefined && !process.stdin.destroyed) {
-      process.stdin.destroy();
-    }
-  };
 
   process.stdin.once("end", closeFromInput);
   process.stdin.once("close", closeFromInput);
   process.stdout.on("error", closeFromOutput);
 
   try {
-    await server.connect(preserveFalsyRequestIds(transport));
+    // The opening exchange pins each connection to one era (ADR 0056).
+    handle = serveStdio(
+      () =>
+        createMcpServer(engine, {
+          principal,
+          source: "mcp-stdio",
+          ...visible,
+        }),
+      { transport: preserveFalsyRequestIds(transport), onerror },
+    );
     if (process.stdin.readableEnded || process.stdin.destroyed) requestClose();
     const failure = await lifetime;
     if (failure !== undefined) throw failure;

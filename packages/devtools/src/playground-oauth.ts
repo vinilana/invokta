@@ -40,8 +40,8 @@ export function createPlaygroundOAuth(): PlaygroundOAuth {
       );
       return { authorizationUrl: authorization.authorizationUrl };
     },
-    complete: async (state, authorizationCode) => {
-      await controller.completeOAuth(state, authorizationCode);
+    complete: async (state, authorizationCode, issuer) => {
+      await controller.completeOAuth(state, authorizationCode, issuer);
     },
     reject: async (state) => {
       await controller.rejectOAuth(state);

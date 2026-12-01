@@ -88,11 +88,8 @@ describe("@invokta/mcp/web portability", () => {
     expect([...external].filter((name) => isBuiltin(name))).toEqual([]);
     expect([...external].sort()).toEqual([
       "@invokta/core",
-      "@modelcontextprotocol/sdk/server/index.js",
-      "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js",
-      "@modelcontextprotocol/sdk/shared/auth.js",
-      "@modelcontextprotocol/sdk/shared/transport.js",
-      "@modelcontextprotocol/sdk/types.js",
+      "@modelcontextprotocol/core",
+      "@modelcontextprotocol/server",
     ]);
     for (const module of graph.keys()) {
       const text = readFileSync(new URL(module, sourceRoot), "utf8");
@@ -104,6 +101,8 @@ describe("@invokta/mcp/web portability", () => {
     const result = spawnSync(
       process.execPath,
       [
+        // Workers runtimes resolve the SDK's `workerd` export condition.
+        "--conditions=workerd",
         "--disallow-code-generation-from-strings",
         "--import",
         hostSimulation,

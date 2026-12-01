@@ -7,6 +7,32 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- `McpOAuthAuthorization.finish(code, { issuer })` accepts the callback's
+  RFC 9207 `iss` parameter, exported as `McpOAuthFinishOptions`. When the
+  authorization server advertises
+  `authorization_response_iss_parameter_supported`, a completion without it,
+  or with another issuer, fails with `AUTHENTICATION_FAILED` before any token
+  exchange. The devtools OAuth callbacks forward a single `iss` and reject a
+  repeated one (ADR 0056).
+
+### Changed
+
+- `@invokta/mcp` moves from `@modelcontextprotocol/sdk` 1.32.2 to the official
+  SDK 2.4.0 packages (`@modelcontextprotocol/server`, `client`, and `core`)
+  and serves MCP revision `2026-07-28` alongside the `2025-11-25` baseline.
+  `serveMcpStdio` pins each connection to the revision of its opening
+  exchange; `serveMcpHttp` and `createMcpHttpHandler` route each request by its
+  revision after the unchanged boundary checks. Existing `2025-11-25` clients
+  see the same behavior. An `MCP-Protocol-Version` header naming an unknown
+  revision is now answered with JSON-RPC `-32602` instead of `-32000`. On a
+  Web-only runtime the host must resolve the `workerd` or `browser` export
+  condition. The client facade keeps legacy negotiation and per-page
+  `listTools` results; a rejected dynamic client registration is
+  `AUTHENTICATION_FAILED` and an authorization server issuer mismatch is
+  `PROTOCOL_ERROR` (ADR 0056, superseding ADR 0006).
+
 ## [0.10.0] - 2026-11-22
 
 ### Added

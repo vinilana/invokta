@@ -1,6 +1,6 @@
 # ADR 0006: Isolated official MCP SDK and protocol `2025-11-25`
 
-- Status: Accepted
+- Status: Superseded by [ADR 0056](0056-mcp-sdk-v2-and-protocol-2026-07-28.md)
 - Date: 2026-07-27
 
 ## Context

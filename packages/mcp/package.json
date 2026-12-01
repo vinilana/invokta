@@ -41,6 +41,8 @@
   },
   "dependencies": {
     "@invokta/core": "0.10.0",
-    "@modelcontextprotocol/sdk": "1.32.2"
+    "@modelcontextprotocol/client": "2.4.0",
+    "@modelcontextprotocol/core": "2.4.0",
+    "@modelcontextprotocol/server": "2.4.0"
   }
 }
