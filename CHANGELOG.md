@@ -15,6 +15,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `resources/directory/read`, and `skill://` resources with verified digests).
   Build a catalog with `createMcpSkills(files)`, also exported by
   `@invokta/mcp/web`, or `loadMcpSkills(directory)` on Node.js (ADR 0057).
+  The `support-engine` example publishes a `triage-ticket` skill beside its
+  tool.
 - `McpOAuthAuthorization.finish(code, { issuer })` accepts the callback's
   RFC 9207 `iss` parameter, exported as `McpOAuthFinishOptions`. When the
   authorization server advertises

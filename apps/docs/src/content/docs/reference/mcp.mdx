@@ -369,6 +369,11 @@ only metadata in memory, and checks every read against the published digest.
   endpoint lists and reads the same skills.
 </Aside>
 
+The [`support-engine`](https://github.com/vinilana/invokta/tree/main/examples/support-engine)
+example publishes a `triage-ticket` skill beside its
+`support_classify-ticket` tool over stdio and HTTP, and its tests read the
+skill with the SDK's `SkillsClient`.
+
 ## `serveMcpHttp`
 
 ```ts

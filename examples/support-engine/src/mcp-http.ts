@@ -4,6 +4,7 @@ import { type McpHttpServerHandle, serveMcpHttp } from "@invokta/mcp";
 
 import { createDevelopmentBearerAuthenticator } from "./bearer-authentication.js";
 import { engine } from "./engine.js";
+import { loadSupportSkills } from "./support-skills.js";
 
 export interface SupportMcpHttpOptions {
   readonly expectedBearerToken: string;
@@ -15,6 +16,7 @@ export async function startSupportMcpHttp(
   options: SupportMcpHttpOptions,
 ): Promise<McpHttpServerHandle> {
   return serveMcpHttp(engine, {
+    skills: await loadSupportSkills(),
     ...(options.host === undefined ? {} : { host: options.host }),
     ...(options.port === undefined ? {} : { port: options.port }),
     auth: {
