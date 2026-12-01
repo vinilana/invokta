@@ -9,16 +9,14 @@ import {
   type ExecutionSource,
   type Principal,
 } from "@invokta/core";
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
-  CallToolRequestSchema,
-  ErrorCode,
-  ListToolsRequestSchema,
-  McpError,
-} from "@modelcontextprotocol/sdk/types.js";
+  ProtocolError,
+  ProtocolErrorCode,
+  Server,
+} from "@modelcontextprotocol/server";
 
 import { createProgressForwarder, readProgressToken } from "./progress.js";
-import { ProtocolVersionServer } from "./protocol-version.js";
+import { protocolVersionFor } from "./protocol-version.js";
 import {
   createMcpToolCatalogReport,
   createMcpToolResult,
@@ -336,13 +334,13 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
   options: McpServerOptions,
   catalog: McpToolCatalog<Capabilities> = createMcpToolCatalog(engine),
 ): Server {
-  const server = new ProtocolVersionServer(
+  const server = new Server(
     { name: engine.name, version: engine.version },
     { capabilities: { tools: {} } },
   );
 
   const visible = options.visible;
-  server.setRequestHandler(ListToolsRequestSchema, () => ({
+  server.setRequestHandler("tools/list", () => ({
     tools:
       visible === undefined
         ? Array.from(catalog.tools)
@@ -351,15 +349,15 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
           ),
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+  server.setRequestHandler("tools/call", async (request, ctx) => {
     const capabilityId = catalog.capabilityIdForToolName(request.params.name);
     // A hidden tool is indistinguishable from a nonexistent one.
     if (
       capabilityId === undefined ||
       (visible !== undefined && !visible(capabilityId))
     ) {
-      throw new McpError(
-        ErrorCode.InvalidParams,
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidParams,
         `Tool ${request.params.name} not found`,
       );
     }
@@ -370,9 +368,9 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
         : createProgressForwarder(
             progressToken,
             (params) =>
-              extra.sendNotification({
+              ctx.mcpReq.notify({
                 method: "notifications/progress",
-                params,
+                params: { ...params },
               }),
             options.canSendProgress,
           );
@@ -385,15 +383,15 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
           principal: options.principal,
           signal:
             options.requestSignal === undefined
-              ? extra.signal
-              : AbortSignal.any([extra.signal, options.requestSignal]),
+              ? ctx.mcpReq.signal
+              : AbortSignal.any([ctx.mcpReq.signal, options.requestSignal]),
           ...(progress === undefined ? {} : { onProgress: progress.report }),
         },
       );
       const toolResult = catalog.toolResult(
         capabilityId,
         result as Readonly<Record<string, unknown>>,
-        server.protocolVersionFor(extra),
+        protocolVersionFor(server, ctx),
       );
       // The latest held report still precedes a successful result.
       progress?.finish();

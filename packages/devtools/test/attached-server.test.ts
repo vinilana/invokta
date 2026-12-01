@@ -806,7 +806,8 @@ describe("attached devtools server", () => {
       "state",
     ) as string;
     const authorizationCode = "x".repeat(4_096);
-    const callbackPrefix = `/oauth/callback?state=${oauthState}&code=${authorizationCode}&padding=`;
+    const issuer = "https://identity.example.test";
+    const callbackPrefix = `/oauth/callback?state=${oauthState}&code=${authorizationCode}&iss=${encodeURIComponent(issuer)}&padding=`;
     const callbackTarget = `${callbackPrefix}${"p".repeat(
       8_192 - Buffer.byteLength(callbackPrefix),
     )}`;
@@ -842,6 +843,7 @@ describe("attached devtools server", () => {
     expect(controller.completeOAuth).toHaveBeenCalledWith(
       oauthState,
       authorizationCode,
+      issuer,
     );
 
     const resumed = await fetch(`${base}/api/session`, {
@@ -985,6 +987,32 @@ describe("attached devtools server", () => {
       `${base}/oauth/callback?state=${restartedState}&code=late-code`,
     );
     expect(malformedReplay.status).toBe(502);
+
+    const issuerAttempt = await fetch(`${base}/api/connection`, {
+      method: "POST",
+      headers: mutationHeaders(
+        base,
+        cookie,
+        restarted.headers.get("x-invokta-csrf") as string,
+      ),
+      body: JSON.stringify({
+        transport: "http",
+        url: "https://mcp.example.test/rpc",
+        authentication: { type: "oauth" },
+      }),
+    });
+    const issuerState = new URL(
+      ((await issuerAttempt.json()) as { readonly authorizationUrl: string })
+        .authorizationUrl,
+    ).searchParams.get("state") as string;
+    const completions = controller.completeOAuth.mock.calls.length;
+    const ambiguousIssuer = await fetch(
+      `${base}/oauth/callback?state=${issuerState}&code=code&iss=a&iss=b`,
+    );
+    expect(ambiguousIssuer.status).toBe(400);
+    expect(ambiguousIssuer.url).toBe(`${base}/oauth/result/invalid`);
+    expect(controller.rejectOAuth).toHaveBeenCalledWith(issuerState);
+    expect(controller.completeOAuth).toHaveBeenCalledTimes(completions);
   });
 
   it("keeps connected data private to the browser session that owns it", async () => {

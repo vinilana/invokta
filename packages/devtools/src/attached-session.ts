@@ -170,6 +170,7 @@ export interface AttachedSessionController {
   completeOAuth(
     state: string,
     authorizationCode: string,
+    issuer?: string,
   ): Promise<AttachedConnectionSummary>;
   rejectOAuth(state: string): Promise<void>;
   state(owner: string): AttachedSessionState;
@@ -857,6 +858,7 @@ export function createAttachedSessionController(
   const completeOAuth = async (
     state: string,
     authorizationCode: string,
+    issuer?: string,
   ): Promise<AttachedConnectionSummary> => {
     const slot = active;
     if (slot === undefined || slot.state !== "authorizing") {
@@ -883,7 +885,11 @@ export function createAttachedSessionController(
         clock,
         ATTACHED_SESSION_LIMITS.initializationTimeoutMs,
         initializeAbort,
-        (signal) => authorization.finish(authorizationCode, { signal }),
+        (signal) =>
+          authorization.finish(authorizationCode, {
+            signal,
+            ...(issuer === undefined ? {} : { issuer }),
+          }),
         closeLateConnection,
       );
       if (active !== slot || slot.state !== "authorizing") {

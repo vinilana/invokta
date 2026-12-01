@@ -647,3 +647,24 @@ failed with `EINTEGRITY`.
 Publication remains subject to the release PR CI, the annotated tag's Verify
 job, and the protected npm environment. Registry integrity and a clean example
 `npm ci` must be checked again after publication.
+
+## MCP SDK v2 migration (2026-12-01)
+
+ADR 0056 replaces `@modelcontextprotocol/sdk` 1.32.2 with
+`@modelcontextprotocol/server`, `@modelcontextprotocol/client`, and
+`@modelcontextprotocol/core` 2.4.0 in `@invokta/mcp`. The review covered the
+v2 migration guide and the 2.x release notes: the split packages, string
+method names in `setRequestHandler`, `ProtocolError` and `SdkError` in place of
+`McpError`, the per-request `ctx.mcpReq` context, the era-aware
+`createMcpHandler` and `serveStdio` entries, issuer-bound OAuth client
+information, and the export-condition shims for Web runtimes.
+`LATEST_PROTOCOL_VERSION` remains `2025-11-25`; `2026-07-28` is reached through
+the modern era.
+
+The existing MCP suites pass unchanged in behavior, with two recorded
+differences: an unknown `MCP-Protocol-Version` is answered by the modern
+validation with `-32602`, and the web portability simulation resolves the
+`workerd` condition. New tests serve `2026-07-28` and `2025-11-25` clients
+from the same HTTP handler and stdio adapter, including progress and the falsy
+request IDs `0` and `""`. The examples keep the 1.32.2 SDK as clients.
+

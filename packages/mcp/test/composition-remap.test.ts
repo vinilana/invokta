@@ -12,9 +12,11 @@ import {
   importCapability,
   type Principal,
 } from "@invokta/core";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { ErrorCode } from "@modelcontextprotocol/sdk/types.js";
+import {
+  Client,
+  ProtocolErrorCode as ErrorCode,
+  InMemoryTransport,
+} from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 

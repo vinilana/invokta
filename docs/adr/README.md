@@ -12,7 +12,7 @@ is defined by the architecture, guides, package APIs, and acceptance tests.
 | [0003](0003-single-pipeline-structured-errors-and-observable-events.md) | Single pipeline, structured errors, and observable events | Accepted | 2026-07-27 |
 | [0004](0004-esm-monorepo-and-package-boundaries.md) | ESM monorepo and package boundaries | Accepted | 2026-07-27 |
 | [0005](0005-cli-always-executes-through-invoke.md) | CLI always executes capabilities through `invoke` | Accepted | 2026-07-27 |
-| [0006](0006-isolated-official-mcp-sdk-and-protocol-2025-11-25.md) | Isolated official MCP SDK and protocol `2025-11-25` | Accepted | 2026-07-27 |
+| [0006](0006-isolated-official-mcp-sdk-and-protocol-2025-11-25.md) | Isolated official MCP SDK and protocol `2025-11-25` | Superseded by 0056 | 2026-07-27 |
 | [0007](0007-stateless-http-with-pluggable-authn-and-core-authz.md) | Stateless HTTP, pluggable authentication, and core authorization | Accepted | 2026-07-27 |
 | [0008](0008-tdd-and-commits-scoped-to-each-deliverable.md) | TDD and commits scoped to each deliverable | Accepted | 2026-07-27 |
 | [0009](0009-capability-composition-and-dev-tooling.md) | Capability composition and development tooling | Accepted | 2026-07-28 |
@@ -62,3 +62,4 @@ is defined by the architecture, guides, package APIs, and acceptance tests.
 | [0053](0053-action-engine-gateway-package.md) | Action Engine gateway package | Accepted | 2026-11-09 |
 | [0054](0054-search-based-tool-discovery.md) | Search-based tool discovery for gateways | Accepted | 2026-11-09 |
 | [0055](0055-mcp-oauth-client-registration-strategies.md) | MCP OAuth client registration strategies | Accepted | 2026-11-22 |
+| [0056](0056-mcp-sdk-v2-and-protocol-2026-07-28.md) | MCP SDK v2 and protocol `2026-07-28` alongside `2025-11-25` | Accepted | 2026-12-01 |

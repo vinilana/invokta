@@ -9,8 +9,10 @@ import { Aside } from '@astrojs/starlight/components';
 official MCP SDK behind the adapter boundary. Every tool call executes through
 `engine.invoke`.
 
-The compatibility baseline is MCP `2025-11-25`; the approved TypeScript SDK is
-pinned to `1.32.2` in the package manifest.
+The compatibility baseline is MCP `2025-11-25`, and revision `2026-07-28` is
+served alongside it on stdio and HTTP. The approved TypeScript SDK packages
+(`@modelcontextprotocol/server`, `client`, and `core`) are pinned to `2.4.0` in
+the package manifest.
 
 ## Install
 
@@ -163,9 +165,11 @@ schema's property order and each array's index order.
 | Absent optional property or empty array | Contributes nothing |
 | No block, or more than 16 planned values | The unchanged structured result and full JSON text fallback |
 
-Over stdio, the revision is the one `initialize` negotiated. Over HTTP, through
-`serveMcpHttp` or `createMcpHttpHandler`, it is the request's
-`MCP-Protocol-Version` header, or `2025-03-26` when the header is absent. A fallback is not an error result. A capability without a recognized
+A `2026-07-28` request carries its revision in its `_meta` envelope, and that
+revision applies. Otherwise, over stdio, the revision is the one `initialize`
+negotiated. Over HTTP, through `serveMcpHttp` or `createMcpHttpHandler`, it is
+the request's `MCP-Protocol-Version` header, or `2025-03-26` when the header is
+absent. A fallback is not an error result. A capability without a recognized
 form returns exactly what earlier versions returned. The adapter does not serve
 linked URIs through `resources/read` and produces no embedded resources or
 content annotations.
@@ -479,7 +483,11 @@ boundary maps to it as follows:
   `crypto.randomUUID`, and `AbortSignal.any` that the handler and the core use,
   but they are not run in CI. On Node.js the core refuses to load without
   `process.getBuiltinModule`; see ADR 0042 for its behavior on other hosts
-  without it.
+  without it. The official SDK picks its runtime shims through export
+  conditions: a host that forbids Node.js built-ins must resolve the `workerd`
+  or `browser` condition, as Cloudflare's tooling and edge bundlers do, while
+  Deno and Bun accept the default shim (ADR 0056). The test run uses
+  `--conditions=workerd`.
 </Aside>
 
 ## HTTP authentication

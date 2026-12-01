@@ -24,6 +24,7 @@ import {
   type McpOAuthAuthorizationOptions,
   type McpOAuthClientAuthentication,
   type McpOAuthClientTarget,
+  type McpOAuthFinishOptions,
   type McpOAuthInspection,
   type McpOAuthStep,
   type McpOAuthStepName,
@@ -130,6 +131,14 @@ declare const oauthAuthorization: McpOAuthAuthorization;
 expectTypeOf(oauthAuthorization.authorizationUrl).toEqualTypeOf<string>();
 expectTypeOf(oauthAuthorization.finish("authorization-code")).toEqualTypeOf<
   Promise<McpClientConnection>
+>();
+expectTypeOf(
+  oauthAuthorization.finish("authorization-code", {
+    issuer: "https://issuer.example.test",
+  }),
+).toEqualTypeOf<Promise<McpClientConnection>>();
+expectTypeOf<McpOAuthFinishOptions["issuer"]>().toEqualTypeOf<
+  string | undefined
 >();
 expectTypeOf(oauthAuthorization.close()).toEqualTypeOf<Promise<void>>();
 

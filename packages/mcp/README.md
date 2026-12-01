@@ -6,7 +6,8 @@ Streamable HTTP; the client facade connects to an MCP server and returns plain
 JSON values.
 
 The official MCP SDK is confined to this package
-([ADR 0006](../../docs/adr/0006-isolated-official-mcp-sdk-and-protocol-2025-11-25.md)).
+([ADR 0056](../../docs/adr/0056-mcp-sdk-v2-and-protocol-2026-07-28.md)). The
+adapters serve MCP revision `2026-07-28` alongside the `2025-11-25` baseline.
 No SDK type, transport object, schema, or credential crosses the public API.
 The normative contracts live in [`docs/`](../../docs/README.md) and the ADRs; a
 conflict between this file and an ADR is resolved in favor of the ADR.
@@ -147,7 +148,10 @@ implementation ([ADR 0042](../../docs/adr/0042-web-standard-runtime-portability.
 The `@invokta/mcp/web` entry point imports no Node.js built-in module, so it can
 be mounted in Hono, a Next.js route handler, or a Node.js server that accepts a
 Fetch handler, and deployed to Cloudflare Workers, Deno, Bun, or Vercel Edge.
-Node.js is verified by tests; the other runtimes are supported by design.
+Node.js is verified by tests; the other runtimes are supported by design. A
+host that forbids Node.js built-ins must resolve the `workerd` or `browser`
+export condition, which selects the official SDK's Web shims
+([ADR 0056](../../docs/adr/0056-mcp-sdk-v2-and-protocol-2026-07-28.md)).
 Without `allowedHosts`, the handler accepts only the loopback host names. Fetch
 joins repeated header fields, so authenticators must reject an `Authorization`
 value that is not exactly one credential.
@@ -177,8 +181,11 @@ A target is either `stdio` (command, args, cwd, env) or `http` (URL, plus
 `beginMcpOAuthAuthorization` performs discovery, client registration (dynamic
 client registration when advertised, or a configured pre-registered public
 `clientId` on the target), and PKCE preparation, then returns one validated
-authorization URL. `finish` exchanges the single-use code and returns the same
-plain `McpClientConnection`. Tokens, PKCE material, and registration artifacts
+authorization URL. `finish(code, { issuer })` exchanges the single-use code and
+returns the same plain `McpClientConnection`; `issuer` is the callback's `iss`
+parameter, required when the authorization server advertises RFC 9207
+(`authorization_response_iss_parameter_supported`) and checked against the
+discovered issuer. Tokens, PKCE material, and registration artifacts
 stay in process memory and are cleared on `close` ([ADR
 0023](../../docs/adr/0023-ephemeral-oauth-for-installed-mcp-inspection.md),
 amended by [ADR

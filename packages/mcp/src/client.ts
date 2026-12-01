@@ -1,33 +1,33 @@
 import { types as nodeTypes } from "node:util";
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
+  AuthorizationServerMismatchError,
   buildDiscoveryUrls,
+  Client,
   extractResourceMetadataUrl,
-  type OAuthClientProvider,
-  type OAuthDiscoveryState,
-  UnauthorizedError,
-} from "@modelcontextprotocol/sdk/client/auth.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import {
-  type OAuthClientInformationMixed,
-  type OAuthClientMetadata,
-  OAuthMetadataSchema,
-  OAuthProtectedResourceMetadataSchema,
-  type OAuthTokens,
-} from "@modelcontextprotocol/sdk/shared/auth.js";
-import type {
-  Transport,
-  TransportSendOptions,
-} from "@modelcontextprotocol/sdk/shared/transport.js";
-import {
-  ErrorCode,
+  InsecureTokenEndpointError,
+  IssuerMismatchError,
   type JSONRPCMessage,
   LATEST_PROTOCOL_VERSION,
-  McpError,
   type MessageExtraInfo,
-} from "@modelcontextprotocol/sdk/types.js";
+  type OAuthClientInformationMixed,
+  type OAuthClientMetadata,
+  type OAuthClientProvider,
+  type OAuthDiscoveryState,
+  type OAuthTokens,
+  RegistrationRejectedError,
+  SdkError,
+  SdkErrorCode,
+  StreamableHTTPClientTransport,
+  type Transport,
+  type TransportSendOptions,
+  UnauthorizedError,
+} from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import {
+  OAuthMetadataSchema,
+  OAuthProtectedResourceMetadataSchema,
+} from "@modelcontextprotocol/core";
 
 export type McpJsonValue =
   | null
@@ -122,11 +122,22 @@ export interface McpOAuthAuthorizationOptions {
   readonly signal?: AbortSignal;
 }
 
+/**
+ * Completes an authorization with the values of the redirect callback.
+ * `issuer` is the callback's `iss` parameter (RFC 9207). It is required when
+ * the authorization server advertises
+ * `authorization_response_iss_parameter_supported`, and must then equal the
+ * discovered issuer exactly.
+ */
+export interface McpOAuthFinishOptions extends McpClientOperationOptions {
+  readonly issuer?: string;
+}
+
 export interface McpOAuthAuthorization {
   readonly authorizationUrl: string;
   finish(
     authorizationCode: string,
-    options?: McpClientOperationOptions,
+    options?: McpOAuthFinishOptions,
   ): Promise<McpClientConnection>;
   close(): Promise<void>;
 }
@@ -761,6 +772,20 @@ function snapshotAuthorizationCode(value: unknown): string {
   return value;
 }
 
+function snapshotAuthorizationIssuer(options: unknown): string | undefined {
+  if (options === undefined) return undefined;
+  const issuer = dataProperties(options)?.issuer;
+  if (issuer === undefined) return undefined;
+  if (
+    typeof issuer !== "string" ||
+    issuer.length === 0 ||
+    issuer.length > MAX_OAUTH_CODE_POINTS
+  ) {
+    throw clientError("AUTHENTICATION_FAILED");
+  }
+  return issuer;
+}
+
 function authorizationRedirectUriMatches(
   authorizationUrl: URL,
   expectedRedirectUri: string,
@@ -949,11 +974,15 @@ function snapshotTarget(target: McpClientTarget): TargetSnapshot {
 function snapshotAbortSignal(
   options: McpClientOperationOptions | undefined,
   invalidCode: Extract<McpClientErrorCode, "INVALID_TARGET" | "PROTOCOL_ERROR">,
+  otherKeys: readonly string[] = [],
 ): AbortSignal | undefined {
   try {
     if (options === undefined) return undefined;
     const record = dataProperties(options);
-    if (record === undefined || !hasExactlyKeys(record, [], ["signal"])) {
+    if (
+      record === undefined ||
+      !hasExactlyKeys(record, [], ["signal", ...otherKeys])
+    ) {
       throw new ClientBoundaryFailure(invalidCode);
     }
     if (record.signal === undefined) return undefined;
@@ -1172,7 +1201,7 @@ class EphemeralOAuthProvider implements OAuthClientProvider {
 
   constructor(
     private readonly callbackUrl: URL,
-    private readonly resourceUrl: URL,
+    private readonly protectedResourceUrl: URL,
     readonly lifecycleSignal: AbortSignal,
     state: string,
     configuredClientId?: string,
@@ -1181,8 +1210,8 @@ class EphemeralOAuthProvider implements OAuthClientProvider {
     this.configuredClientId = configuredClientId;
     this.configuredIssuer = configuredIssuer;
     this.retainedState = state;
-    this.trust = new OAuthEndpointTrust(resourceUrl);
-    const { pathAware, root } = resourceMetadataUrls(resourceUrl);
+    this.trust = new OAuthEndpointTrust(protectedResourceUrl);
+    const { pathAware, root } = resourceMetadataUrls(protectedResourceUrl);
     this.pathAwareResourceMetadataUrl = pathAware.href;
     this.rootResourceMetadataUrl = root.href;
     this.defaultResourceMetadataUrls = new Set([
@@ -1227,6 +1256,20 @@ class EphemeralOAuthProvider implements OAuthClientProvider {
 
   saveClientInformation(value: OAuthClientInformationMixed): void {
     this.assertWritable();
+    if (
+      this.client !== undefined &&
+      value.client_id === this.client.client_id
+    ) {
+      // The SDK binds known client information to the discovered issuer.
+      if (typeof value.issuer !== "string" || value.issuer.length === 0) {
+        throw new ClientBoundaryFailure("PROTOCOL_ERROR");
+      }
+      this.client = Object.freeze({
+        client_id: value.client_id,
+        issuer: value.issuer,
+      });
+      return;
+    }
     if (this.configuredClientId !== undefined) {
       throw new ClientBoundaryFailure("PROTOCOL_ERROR");
     }
@@ -1236,7 +1279,12 @@ class EphemeralOAuthProvider implements OAuthClientProvider {
     if (typeof value.client_id !== "string" || value.client_id.length === 0) {
       throw new ClientBoundaryFailure("PROTOCOL_ERROR");
     }
-    this.client = Object.freeze({ client_id: value.client_id });
+    this.client = Object.freeze({
+      client_id: value.client_id,
+      ...(typeof value.issuer === "string" && value.issuer.length > 0
+        ? { issuer: value.issuer }
+        : {}),
+    });
   }
 
   tokens(): OAuthTokens | undefined {
@@ -1393,7 +1441,10 @@ class EphemeralOAuthProvider implements OAuthClientProvider {
 
   validateResourceMetadata(value: unknown): void {
     const parsed = OAuthProtectedResourceMetadataSchema.safeParse(value);
-    if (!parsed.success || parsed.data.resource !== this.resourceUrl.href) {
+    if (
+      !parsed.success ||
+      parsed.data.resource !== this.protectedResourceUrl.href
+    ) {
       throw new ClientBoundaryFailure("PROTOCOL_ERROR");
     }
     const advertised: URL[] = [];
@@ -1778,13 +1829,26 @@ function normalizeFailure(
     return clientError(state.failure.code, cause);
   if (cause instanceof ClientBoundaryFailure)
     return clientError(cause.code, cause);
-  if (cause instanceof McpError && cause.code === ErrorCode.RequestTimeout) {
+  if (cause instanceof RegistrationRejectedError) {
+    return clientError("AUTHENTICATION_FAILED", cause);
+  }
+  if (
+    cause instanceof IssuerMismatchError ||
+    cause instanceof AuthorizationServerMismatchError ||
+    cause instanceof InsecureTokenEndpointError
+  ) {
+    return clientError("PROTOCOL_ERROR", cause);
+  }
+  if (cause instanceof SdkError && cause.code === SdkErrorCode.RequestTimeout) {
     return clientError("TIMEOUT", cause);
   }
   if (state.closing) return clientError("CANCELLED", cause);
   if (connectingStdio && !state.connected)
     return clientError("SPAWN_FAILED", cause);
-  if (cause instanceof McpError && cause.code === ErrorCode.ConnectionClosed) {
+  if (
+    cause instanceof SdkError &&
+    cause.code === SdkErrorCode.ConnectionClosed
+  ) {
     return clientError("CONNECTION_FAILED", cause);
   }
   return clientError(
@@ -1964,8 +2028,13 @@ async function connectSnapshot(
           throw clientError("PROTOCOL_ERROR");
         }
         return runOperation(operationOptions, async (operationSignal) => {
-          const result = await client.listTools(
-            cursor === undefined ? undefined : { cursor },
+          // Client.listTools() aggregates every page when no cursor is
+          // given, so the facade requests the one page it was asked for.
+          const result = await client.request(
+            {
+              method: "tools/list",
+              ...(cursor === undefined ? {} : { params: { cursor } }),
+            },
             operationSignal === undefined
               ? undefined
               : { signal: operationSignal },
@@ -2006,7 +2075,6 @@ async function connectSnapshot(
                 ? {}
                 : { arguments: argumentsSnapshot }),
             },
-            undefined,
             operationSignal === undefined
               ? undefined
               : { signal: operationSignal },
@@ -2189,7 +2257,7 @@ export async function beginMcpOAuthAuthorization(
     authorizationUrl,
     finish(
       authorizationCode: string,
-      finishOptions?: McpClientOperationOptions,
+      finishOptions?: McpOAuthFinishOptions,
     ): Promise<McpClientConnection> {
       if (closed || consumed) {
         return Promise.reject(clientError("AUTHENTICATION_FAILED"));
@@ -2198,11 +2266,18 @@ export async function beginMcpOAuthAuthorization(
       finishPromise = (async () => {
         try {
           const code = snapshotAuthorizationCode(authorizationCode);
-          const signal = snapshotAbortSignal(finishOptions, "INVALID_TARGET");
-          await awaitWithSignal(bootstrapInner.finishAuth(code), signal, () => {
-            abortLifecycle();
-            void closeBootstrap();
-          });
+          const signal = snapshotAbortSignal(finishOptions, "INVALID_TARGET", [
+            "issuer",
+          ]);
+          const issuer = snapshotAuthorizationIssuer(finishOptions);
+          await awaitWithSignal(
+            bootstrapInner.finishAuth(code, issuer),
+            signal,
+            () => {
+              abortLifecycle();
+              void closeBootstrap();
+            },
+          );
           provider.throwIfTerminalFailure();
           await closeBootstrap();
           if (!provider.hasTokens()) {
