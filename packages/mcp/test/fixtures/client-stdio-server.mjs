@@ -1,9 +1,5 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Server } from "@modelcontextprotocol/server";
+import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 
 const server = new Server(
   { name: "client-facade-fixture", version: "1.2.3" },
@@ -19,7 +15,7 @@ const inputSchema = {
   additionalProperties: true,
 };
 
-server.setRequestHandler(ListToolsRequestSchema, (request) => {
+server.setRequestHandler("tools/list", (request) => {
   if (request.params?.cursor === undefined) {
     return {
       tools: [
@@ -58,7 +54,7 @@ server.setRequestHandler(ListToolsRequestSchema, (request) => {
   throw new Error("Unexpected fixture cursor.");
 });
 
-server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+server.setRequestHandler("tools/call", async (request, extra) => {
   if (request.params.name === "fixture.inspect") {
     const structuredContent = {
       arguments: process.argv.slice(2),
@@ -84,8 +80,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
   }
   if (request.params.name === "fixture.wait") {
     await new Promise((resolve) => {
-      if (extra.signal.aborted) resolve(undefined);
-      else extra.signal.addEventListener("abort", resolve, { once: true });
+      if (extra.mcpReq.signal.aborted) resolve(undefined);
+      else
+        extra.mcpReq.signal.addEventListener("abort", resolve, { once: true });
     });
     return {
       isError: true,

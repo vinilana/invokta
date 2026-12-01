@@ -48,7 +48,11 @@ export interface OAuthSession {
     url: string,
     options: { readonly redirectUrl: string; readonly state: string },
   ): Promise<{ readonly authorizationUrl: string }>;
-  complete(state: string, authorizationCode: string): Promise<void>;
+  complete(
+    state: string,
+    authorizationCode: string,
+    issuer?: string,
+  ): Promise<void>;
   reject(state: string): Promise<void>;
   disconnect(): Promise<void>;
 }
@@ -826,12 +830,21 @@ export async function startDevtoolsServer(
       return;
     }
     const code = codes[0];
-    if (code === undefined || code.length === 0 || code.length > 4_096) {
+    // RFC 9207: the authorization server's issuer, checked by the client.
+    const issuers = url.searchParams.getAll("iss");
+    const issuer = issuers[0];
+    if (
+      code === undefined ||
+      code.length === 0 ||
+      code.length > 4_096 ||
+      issuers.length > 1 ||
+      (issuer !== undefined && (issuer.length === 0 || issuer.length > 4_096))
+    ) {
       await rejectCallback("invalid");
       return;
     }
     try {
-      await oauth.complete(state, code);
+      await oauth.complete(state, code, issuer);
       options.httpTarget.markAuthorized(true);
       finish("success");
     } catch {

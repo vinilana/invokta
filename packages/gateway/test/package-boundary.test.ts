@@ -107,6 +107,9 @@ describe("@invokta/gateway package boundary", () => {
       "@invokta/http",
       "@invokta/auth-jwt",
       "@modelcontextprotocol/sdk",
+      "@modelcontextprotocol/client",
+      "@modelcontextprotocol/core",
+      "@modelcontextprotocol/server",
     ]) {
       expect(names).not.toContain(forbidden);
     }

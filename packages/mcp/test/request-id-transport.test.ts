@@ -1,11 +1,9 @@
 import type {
-  Transport,
-  TransportSendOptions,
-} from "@modelcontextprotocol/sdk/shared/transport.js";
-import type {
   JSONRPCMessage,
   RequestId,
-} from "@modelcontextprotocol/sdk/types.js";
+  Transport,
+  TransportSendOptions,
+} from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { preserveFalsyRequestIds } from "../src/request-id-transport.js";

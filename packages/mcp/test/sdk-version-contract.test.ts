@@ -1,10 +1,16 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 
 import { expect, it } from "vitest";
 
 const repositoryRoot = new URL("../../../", import.meta.url);
-const approvedSdkVersion = "1.32.2";
-const sdkPackageName = "@modelcontextprotocol/sdk";
+// The adapters use the split v2 packages (ADR 0056); examples keep the v1
+// client package to prove that 2025-era clients still work.
+const approvedSdkVersions: Readonly<Record<string, string>> = {
+  "@modelcontextprotocol/client": "2.4.0",
+  "@modelcontextprotocol/core": "2.4.0",
+  "@modelcontextprotocol/server": "2.4.0",
+  "@modelcontextprotocol/sdk": "1.32.2",
+};
 
 interface PackageManifest {
   readonly dependencies?: Readonly<Record<string, string>>;
@@ -36,27 +42,30 @@ async function readWorkspaceManifests(
   );
 }
 
-it("pins every official MCP SDK consumer to the approved exact version", async () => {
-  const manifests = (
-    await Promise.all([
-      readWorkspaceManifests("packages"),
-      readWorkspaceManifests("examples"),
-    ])
-  ).flat();
-  const declaredVersions = manifests.flatMap((manifest) =>
-    [
-      manifest.dependencies,
-      manifest.devDependencies,
-      manifest.optionalDependencies,
-      manifest.peerDependencies,
-    ].flatMap((group) =>
-      group?.[sdkPackageName] === undefined ? [] : [group[sdkPackageName]],
-    ),
-  );
+it.each(Object.entries(approvedSdkVersions))(
+  "pins every %s consumer to the approved exact version",
+  async (sdkPackageName, approvedSdkVersion) => {
+    const manifests = (
+      await Promise.all([
+        readWorkspaceManifests("packages"),
+        readWorkspaceManifests("examples"),
+      ])
+    ).flat();
+    const declaredVersions = manifests.flatMap((manifest) =>
+      [
+        manifest.dependencies,
+        manifest.devDependencies,
+        manifest.optionalDependencies,
+        manifest.peerDependencies,
+      ].flatMap((group) =>
+        group?.[sdkPackageName] === undefined ? [] : [group[sdkPackageName]],
+      ),
+    );
 
-  expect(declaredVersions.length).toBeGreaterThan(0);
-  expect(new Set(declaredVersions)).toEqual(new Set([approvedSdkVersion]));
-});
+    expect(declaredVersions.length).toBeGreaterThan(0);
+    expect(new Set(declaredVersions)).toEqual(new Set([approvedSdkVersion]));
+  },
+);
 
 it("does not force the superseded Hono compatibility resolution", async () => {
   const rootManifest = await readManifest(

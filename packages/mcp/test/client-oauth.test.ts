@@ -81,6 +81,7 @@ async function startOAuthFixture(
     readonly authorizationServerMetadataStatus?: number;
     readonly authorizationServers?: (origin: string) => readonly string[];
     readonly issuer?: string;
+    readonly issParameterSupported?: boolean;
     readonly registrationError?: "invalid_client";
     readonly rejectTools?: boolean;
     readonly resourceMetadataFailure?:
@@ -204,6 +205,9 @@ async function startOAuthFixture(
             grant_types_supported: ["authorization_code"],
             token_endpoint_auth_methods_supported: ["none"],
             code_challenge_methods_supported: ["S256"],
+            ...(options.issParameterSupported === true
+              ? { authorization_response_iss_parameter_supported: true }
+              : {}),
           },
         ),
       );
@@ -661,6 +665,87 @@ describe("plain MCP OAuth client facade", () => {
     await expect(authorization.close()).resolves.toBeUndefined();
     await expect(finishing).rejects.toMatchObject({ code: "CANCELLED" });
     tokenGate.resolve();
+  });
+
+  it.each([
+    ["without an issuer", undefined, "AUTHENTICATION_FAILED"],
+    [
+      "with another issuer",
+      "https://other-issuer.example.test",
+      "AUTHENTICATION_FAILED",
+    ],
+  ])(
+    "rejects a callback %s when the server advertises RFC 9207",
+    async (_label, issuer, code) => {
+      const fixture = await startOAuthFixture({ issParameterSupported: true });
+      const authorization = await beginMcpOAuthAuthorization(
+        {
+          transport: "http",
+          url: fixture.url,
+          authentication: { type: "oauth" },
+        },
+        {
+          redirectUrl: "http://127.0.0.1:4100/oauth/callback",
+          state: "abcdefghijklmnopqrstuvwxyz0123456789_ABCDEF",
+        },
+      );
+      authorizations.push(authorization);
+
+      await expect(
+        authorization.finish(
+          "one-time-code",
+          issuer === undefined ? undefined : { issuer },
+        ),
+      ).rejects.toMatchObject({ code });
+      expect(fixture.observed.tokenBodies).toHaveLength(0);
+    },
+  );
+
+  it("completes with the callback issuer when the server advertises RFC 9207", async () => {
+    const fixture = await startOAuthFixture({ issParameterSupported: true });
+    const authorization = await beginMcpOAuthAuthorization(
+      {
+        transport: "http",
+        url: fixture.url,
+        authentication: { type: "oauth" },
+      },
+      {
+        redirectUrl: "http://127.0.0.1:4100/oauth/callback",
+        state: "abcdefghijklmnopqrstuvwxyz0123456789_ABCDEF",
+      },
+    );
+    authorizations.push(authorization);
+
+    const connection = await authorization.finish("one-time-code", {
+      issuer: fixture.origin,
+    });
+    connections.push(connection);
+
+    expect(fixture.observed.tokenBodies).toHaveLength(1);
+    await expect(connection.listTools()).resolves.toEqual({ tools: [] });
+  });
+
+  it("rejects a non-string callback issuer before any exchange", async () => {
+    const fixture = await startOAuthFixture();
+    const authorization = await beginMcpOAuthAuthorization(
+      {
+        transport: "http",
+        url: fixture.url,
+        authentication: { type: "oauth" },
+      },
+      {
+        redirectUrl: "http://127.0.0.1:4100/oauth/callback",
+        state: "abcdefghijklmnopqrstuvwxyz0123456789_ABCDEF",
+      },
+    );
+    authorizations.push(authorization);
+
+    await expect(
+      authorization.finish("one-time-code", {
+        issuer: 42 as unknown as string,
+      }),
+    ).rejects.toMatchObject({ code: "AUTHENTICATION_FAILED" });
+    expect(fixture.observed.tokenBodies).toHaveLength(0);
   });
 
   it("discovers, registers, authorizes with PKCE, and returns a plain connection", async () => {

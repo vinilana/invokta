@@ -8,12 +8,12 @@ import {
   type ExecutionContext,
   type Principal,
 } from "@invokta/core";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import {
-  ErrorCode,
+  Client,
+  ProtocolErrorCode as ErrorCode,
+  InMemoryTransport,
   LATEST_PROTOCOL_VERSION,
-} from "@modelcontextprotocol/sdk/types.js";
+} from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -691,7 +691,6 @@ describe("MCP stdio protocol adapter", () => {
 
     const invocation = client.callTool(
       { name: "support_wait", arguments: {} },
-      undefined,
       { signal: controller.signal },
     );
     await started;

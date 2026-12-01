@@ -720,6 +720,8 @@ export function createAttachedRouter(
     const states = url.searchParams.getAll("state");
     const codes = url.searchParams.getAll("code");
     const errors = url.searchParams.getAll("error");
+    // RFC 9207: the authorization server's issuer, checked by the client.
+    const issuers = url.searchParams.getAll("iss");
     const state = states[0];
     const hasOneResult =
       (codes.length === 1 && errors.length === 0) ||
@@ -760,16 +762,23 @@ export function createAttachedRouter(
     }
 
     const code = codes[0];
+    const issuer = issuers[0];
     if (
       code === undefined ||
       code.length === 0 ||
-      Array.from(code).length > oauthAuthorizationCodeLimitCodePoints
+      Array.from(code).length > oauthAuthorizationCodeLimitCodePoints ||
+      issuers.length > 1 ||
+      (issuer !== undefined &&
+        (issuer.length === 0 ||
+          Array.from(issuer).length > oauthAuthorizationCodeLimitCodePoints))
     ) {
       await rejectCallback();
       return;
     }
     try {
-      await controller.completeOAuth(state, code);
+      await (issuer === undefined
+        ? controller.completeOAuth(state, code)
+        : controller.completeOAuth(state, code, issuer));
       sendOAuthCallbackRedirect(response, "success");
     } catch {
       sendOAuthCallbackRedirect(response, "error");
