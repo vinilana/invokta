@@ -63,3 +63,4 @@ is defined by the architecture, guides, package APIs, and acceptance tests.
 | [0054](0054-search-based-tool-discovery.md) | Search-based tool discovery for gateways | Accepted | 2026-11-09 |
 | [0055](0055-mcp-oauth-client-registration-strategies.md) | MCP OAuth client registration strategies | Accepted | 2026-11-22 |
 | [0056](0056-mcp-sdk-v2-and-protocol-2026-07-28.md) | MCP SDK v2 and protocol `2026-07-28` alongside `2025-11-25` | Accepted | 2026-12-01 |
+| [0057](0057-skills-over-mcp.md) | Skills over MCP | Accepted | 2026-12-01 |

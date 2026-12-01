@@ -586,6 +586,23 @@ the MCP catalog preflight and tool-name collision check always cover the
 complete catalog. Without the option, every adapter behaves as before. ADR 0052
 defines the boundary.
 
+## MCP skills
+
+**AE-SKILLS-01 — Published skills.** `serveMcpStdio`, `serveMcpHttp`, and
+`createMcpHttpHandler` MAY receive a `skills` catalog created by
+`createMcpSkills` or `loadMcpSkills`; any other value is rejected with a
+`TypeError` before the adapter serves. A configured catalog is served with the
+official SDK's `io.modelcontextprotocol/skills` extension: `skill://` resources,
+`skills/list`, `skills/get`, and `resources/directory/read`, with the size and
+SHA-256 digest of every file. Tool handlers, schemas, and `engine.invoke` are
+unchanged, and without the option nothing changes on the wire. A skill that
+breaks a rule of the specification is skipped and reported to the optional
+warning observer, or fails the load under `strict`; a folder catalog skips a
+skill that contains a symlink or another special file and checks every read
+against the published digest. Over HTTP, skills sit behind the same boundary
+checks and authentication as tools; `visibility` filters tools only. ADR 0057
+defines the boundary.
+
 ## Gateway
 
 **AE-GATEWAY-01 — A capability map over upstreams.** `@invokta/gateway`
