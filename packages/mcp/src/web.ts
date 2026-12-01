@@ -23,6 +23,14 @@ export {
   type McpCapabilityVisibility,
   McpToolNameCollisionError,
 } from "./protocol-server.js";
+export {
+  createMcpSkills,
+  type McpSkills,
+  McpSkillsError,
+  type McpSkillsOptions,
+  type McpSkillSummary,
+  type McpSkillWarning,
+} from "./skills.js";
 
 /** A Web-standard request handler for one engine's MCP endpoint. */
 export type McpHttpHandler = (request: Request) => Promise<Response>;

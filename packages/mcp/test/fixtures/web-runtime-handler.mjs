@@ -1,7 +1,7 @@
 import { createEngine, defineCapability } from "@invokta/core";
 import { z } from "zod";
 
-import { createMcpHttpHandler } from "../../dist/web.js";
+import { createMcpHttpHandler, createMcpSkills } from "../../dist/web.js";
 
 const engine = createEngine({
   name: "web-runtime-engine",
@@ -46,7 +46,13 @@ const engine = createEngine({
   },
 });
 
+const skills = await createMcpSkills({
+  "support-triage/SKILL.md":
+    "---\nname: support-triage\ndescription: Triage a support request.\n---\n\nCall support_inspect first.\n",
+});
+
 const handler = createMcpHttpHandler(engine, {
+  skills,
   auth: {
     mode: "required",
     authenticate(request) {
@@ -90,6 +96,15 @@ const called = await post(
 );
 const proxied = await post(toolCall(3, "support_proxied", {}), "Bearer alice");
 const unauthorized = await post(toolCall(4, "support_inspect", { value: "x" }));
+const skill = await post(
+  {
+    jsonrpc: "2.0",
+    id: 5,
+    method: "resources/read",
+    params: { uri: "skill://support-triage/SKILL.md" },
+  },
+  "Bearer alice",
+);
 
 process.stdout.write(
   `${JSON.stringify({
@@ -101,5 +116,6 @@ process.stdout.write(
       status: unauthorized.status,
       challenge: unauthorized.headers.get("www-authenticate"),
     },
+    skill: { status: skill.status, body: await skill.json() },
   })}\n`,
 );

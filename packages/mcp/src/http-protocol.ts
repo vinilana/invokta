@@ -25,6 +25,7 @@ import {
   snapshotVisibility,
 } from "./protocol-server.js";
 import { preserveFalsyRequestIds } from "./request-id-transport.js";
+import { type McpSkills, snapshotSkills } from "./skills.js";
 
 const DEFAULT_MAX_REQUEST_BODY_BYTES = 1024 * 1024;
 const MAX_CHALLENGE_SCOPE_BYTES = 4096;
@@ -87,6 +88,12 @@ export interface McpHttpHandlerOptions {
    * tool. Defaults to every capability.
    */
   readonly visibility?: McpCapabilityVisibility;
+  /**
+   * Skills served next to the tools over MCP (ADR 0057), from
+   * `createMcpSkills` or `loadMcpSkills`. Every authenticated caller can list
+   * and read them; `visibility` applies to tools only.
+   */
+  readonly skills?: McpSkills;
 }
 
 /**
@@ -792,6 +799,7 @@ export function createMcpHttpProtocol<Capabilities extends CapabilityMap>(
     metadataUrl === undefined ? undefined : new URL(metadataUrl).pathname;
   const toolCatalog = createMcpToolCatalog(engine);
   const visibility = snapshotVisibility(options.visibility);
+  const skills = snapshotSkills(options.skills);
 
   return async function handleMcpHttpRequest(facts) {
     try {
@@ -919,6 +927,7 @@ export function createMcpHttpProtocol<Capabilities extends CapabilityMap>(
         ...optionalVisible(bindVisibility(visibility, principal)),
         requestSignal: AbortSignal.any([facts.signal, streamAbort.signal]),
         canSendProgress: () => progressCapacity(),
+        ...(skills === undefined ? {} : { skills }),
       },
       toolCatalog,
     );

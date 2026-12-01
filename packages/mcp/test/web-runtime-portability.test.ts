@@ -81,6 +81,7 @@ describe("@invokta/mcp/web portability", () => {
       "protocol-version.ts",
       "request-id-transport.ts",
       "sha256.ts",
+      "skills.ts",
       "tool-content.ts",
       "tool-name.ts",
       "web.ts",
@@ -90,6 +91,7 @@ describe("@invokta/mcp/web portability", () => {
       "@invokta/core",
       "@modelcontextprotocol/core",
       "@modelcontextprotocol/server",
+      "@modelcontextprotocol/server/ext/skills",
     ]);
     for (const module of graph.keys()) {
       const text = readFileSync(new URL(module, sourceRoot), "utf8");
@@ -97,7 +99,7 @@ describe("@invokta/mcp/web portability", () => {
     }
   });
 
-  it("serves tools without Node.js built-ins, host introspection, or eval", () => {
+  it("serves tools and skills without Node.js built-ins, host introspection, or eval", () => {
     const result = spawnSync(
       process.execPath,
       [
@@ -148,6 +150,19 @@ describe("@invokta/mcp/web portability", () => {
         },
       },
       unauthorized: { status: 401, challenge: "Bearer" },
+      skill: {
+        status: 200,
+        body: {
+          result: {
+            contents: [
+              {
+                uri: "skill://support-triage/SKILL.md",
+                text: expect.stringContaining("Call support_inspect first."),
+              },
+            ],
+          },
+        },
+      },
     });
   });
 
