@@ -4,9 +4,13 @@ import { serveMcpStdio } from "@invokta/mcp";
 
 import { engine } from "./engine.js";
 import { localPrincipal } from "./local-principal.js";
+import { loadSupportSkills } from "./support-skills.js";
 
 export async function main(): Promise<void> {
-  await serveMcpStdio(engine, { principal: localPrincipal });
+  await serveMcpStdio(engine, {
+    principal: localPrincipal,
+    skills: await loadSupportSkills(),
+  });
 }
 
 const entrypoint = process.argv[1];

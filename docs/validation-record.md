@@ -632,3 +632,7 @@ resource from a `2025-11-25` client, check that an unauthenticated
 `skills/list` is refused with 401, and cover invalid options, strict loading,
 warnings, and symlinked files. The web portability simulation serves a skill
 from `@invokta/mcp/web` under the `workerd` condition.
+
+The `support-engine` example's MCP stdio entrypoint serves its `triage-ticket`
+skill to a `2026-07-28` `SkillsClient`, which verifies both files beside the
+unchanged `support_classify-ticket` tool.

@@ -2,6 +2,9 @@ import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
+import { Client as ModernClient } from "@modelcontextprotocol/client";
+import { SkillsClient } from "@modelcontextprotocol/client/ext/skills";
+import { StdioClientTransport as ModernStdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -166,6 +169,54 @@ describe("support engine entrypoints", () => {
       });
       expect(missing.isError).toBe(true);
       expect(toolErrorPayload(missing)).toEqual(ticketNotFound);
+    } finally {
+      await client.close();
+    }
+
+    expect(stderr).toBe("");
+  });
+
+  it("publishes the triage skill next to the tool over stdio", async () => {
+    const transport = new ModernStdioClientTransport({
+      command: process.execPath,
+      args: ["dist/mcp-stdio.js"],
+      cwd: exampleRoot,
+      stderr: "pipe",
+    });
+    let stderr = "";
+    transport.stderr?.on("data", (chunk: Buffer | string) => {
+      stderr += chunk.toString();
+    });
+    const client = new ModernClient(
+      { name: "support-skills-entrypoint-test", version: "0.0.0-test" },
+      {
+        capabilities: {},
+        versionNegotiation: { mode: { pin: "2026-07-28" } },
+      },
+    );
+
+    try {
+      await client.connect(transport);
+      const skills = new SkillsClient(client);
+      expect(skills.supported).toBe(true);
+
+      const { skills: listed } = await skills.list();
+      expect(listed.map((skill) => skill.uri)).toEqual([
+        "skill://triage-ticket/SKILL.md",
+      ]);
+      const entry = listed[0];
+      if (entry === undefined) throw new Error("The skill was not listed.");
+
+      const manifest = await skills.read(entry);
+      expect(manifest).toMatchObject({ verified: true });
+      expect(manifest.body).toContain(toolName);
+      const routing = await skills.read(entry, "references/routing.md");
+      expect(routing).toMatchObject({ verified: true });
+      expect(routing.text).toContain("Engineering L2");
+
+      // The tool the skill refers to is served by the same server.
+      const { tools } = await client.listTools();
+      expect(tools.map((tool) => tool.name)).toEqual([toolName]);
     } finally {
       await client.close();
     }
