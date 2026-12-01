@@ -193,7 +193,7 @@ afterAll(() => {
   delete process.env.VERIFY_MCP_INTEGRATION_AUDIT;
 });
 
-describe.sequential("real MCP verification integration", () => {
+describe("real MCP verification integration", () => {
   it("runMcpVerification traverses the real stdio catalog without a tool call and completes the public close lifecycle", async () => {
     const auditPath = await createAuditFile();
     let closeCount = 0;
