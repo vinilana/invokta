@@ -83,3 +83,5 @@ loads in full on every conversation.
   `2025-11-25`, and covers loading rules, symlinks, and authentication.
 - `packages/mcp/test/web-runtime-portability.test.ts` serves a skill from the
   portable entry under the `workerd` condition.
+- `examples/support-engine` publishes a `triage-ticket` skill beside its tool
+  over stdio and HTTP, and its entrypoint test reads it with `SkillsClient`.
