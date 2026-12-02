@@ -166,8 +166,9 @@ same catalog from a record of paths to text or bytes and is also exported by
 `@invokta/mcp/web`. `serveMcpStdio`, `serveMcpHttp`, and `createMcpHttpHandler`
 accept the catalog as `skills`. Clients on revision `2026-07-28` use
 `skills/list`, `skills/get`, and `resources/directory/read`, and verify each
-file against its published size and SHA-256 digest; `2025-11-25` clients read
-the same `skill://` files with `resources/read`.
+file against its published size and SHA-256 digest; `2025-11-25` clients list
+every `SKILL.md` with `resources/list` and read the same `skill://` files with
+`resources/read`.
 
 A skill's folder name must equal its `name`, and a skill holds at most 512
 files and 16 MiB. A skill that breaks a rule is skipped and reported to

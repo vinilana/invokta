@@ -55,6 +55,8 @@ export interface McpSkillSummary {
   readonly fileCount: number;
 }
 
+declare const mcpSkillsBrand: unique symbol;
+
 /**
  * A loaded, immutable skill catalog that `serveMcpStdio`, `serveMcpHttp`, and
  * `createMcpHttpHandler` accept as `skills`. One catalog can be shared by any
@@ -63,6 +65,8 @@ export interface McpSkillSummary {
  */
 export interface McpSkills {
   readonly skills: readonly McpSkillSummary[];
+  /** Type-level only: a plain object is not a catalog. */
+  readonly [mcpSkillsBrand]: true;
 }
 
 /** Thrown when a skill catalog cannot be loaded. */
@@ -132,7 +136,7 @@ function summarize(catalog: SkillCatalog): McpSkills {
       }),
     ),
   );
-  const handle: McpSkills = Object.freeze({ skills });
+  const handle = Object.freeze({ skills }) as unknown as McpSkills;
   catalogs.set(handle, catalog);
   return handle;
 }

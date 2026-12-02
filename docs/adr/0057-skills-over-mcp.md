@@ -50,9 +50,12 @@ loads in full on every conversation.
   resource template, `skills/list`, `skills/get`, and
   `resources/directory/read`, and declares the extension capability with
   `directoryRead`. Without `skills`, nothing changes on the wire.
-- **Revisions.** A `2026-07-28` client uses the skills methods. A `2025-11-25`
-  client can still read the same files with `resources/read`, and lists them
-  with `resources/templates/list`.
+- **Revisions.** The skills methods answer on both revisions, and the extension
+  is declared for `2026-07-28` clients. A `2025-11-25` client that does not
+  know the extension still finds every `SKILL.md` with `resources/list` and
+  reads any file with `resources/read`. The resource list is declared fixed
+  (`listChanged: false`), so no client opens a `subscriptions/listen` stream
+  waiting for catalog changes.
 - **Access.** Skills are static documents published with the engine. Over
   HTTP they sit behind the same boundary checks and authentication as tools.
   `visibility` (ADR 0052) filters tools only: every authenticated caller of an
@@ -80,8 +83,10 @@ loads in full on every conversation.
 - [MCP specification 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)
 - `packages/mcp/test/skills.test.ts` lists, gets, reads, and verifies skills
   over HTTP on `2026-07-28` and stdio, reads them as resources on
-  `2025-11-25`, and covers loading rules, symlinks, and authentication.
+  `2025-11-25`, and covers loading rules, symlinks, authentication, and a
+  client that subscribes to resource list changes.
 - `packages/mcp/test/web-runtime-portability.test.ts` serves a skill from the
   portable entry under the `workerd` condition.
 - `examples/support-engine` publishes a `triage-ticket` skill beside its tool
-  over stdio and HTTP, and its entrypoint test reads it with `SkillsClient`.
+  over stdio and HTTP, and its stdio entrypoint test reads it with
+  `SkillsClient`.

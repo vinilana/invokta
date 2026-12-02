@@ -992,7 +992,10 @@ export function createMcpHttpProtocol<Capabilities extends CapabilityMap>(
             parsedBody,
             progressStream,
           );
-      if (progressStream && isEventStream(sdkResponse)) {
+      // An event stream (progress, or a `subscriptions/listen` that a
+      // client opens explicitly) is relayed as it arrives; buffering it would
+      // hold the response until the stream ends.
+      if (isEventStream(sdkResponse)) {
         const relay = relayProgressStream(
           sdkResponse.body as ReadableStream<Uint8Array>,
           (cancelled) => {
