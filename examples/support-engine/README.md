@@ -143,12 +143,12 @@ await serveMcpStdio(engine, {
 
 A client on MCP revision `2026-07-28` finds the skill with `skills/list` and
 reads its files as `skill://triage-ticket/...` resources, each checked against
-the published SHA-256 digest; an older client can still read the same files
-with `resources/read`. Add a skill by adding a folder whose name equals the
-`name` in its `SKILL.md` frontmatter. Over HTTP the skills sit behind the same
-bearer authentication as the tool, and every authenticated caller sees the same
-skills, so a skill must hold nothing a caller may not read. See
-[ADR 0057](../../docs/adr/0057-skills-over-mcp.md).
+the published SHA-256 digest; an older client finds `SKILL.md` with
+`resources/list` and reads the same files with `resources/read`. Add a skill by
+adding a folder whose name equals the `name` in its `SKILL.md` frontmatter. Over
+HTTP the skills sit behind the same bearer authentication as the tool, and every
+authenticated caller sees the same skills, so a skill must hold nothing a caller
+may not read. See [ADR 0057](../../docs/adr/0057-skills-over-mcp.md).
 
 ## Replace the deterministic adapters
 

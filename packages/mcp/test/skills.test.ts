@@ -189,7 +189,7 @@ describe("skill catalogs", () => {
   });
 
   it("rejects a skills option that is not a loaded catalog", async () => {
-    const forged = { skills: [] } as McpSkills;
+    const forged = { skills: [] } as unknown as McpSkills;
 
     expect(() =>
       createMcpHttpHandler(createSkillsEngine(), {
@@ -267,6 +267,39 @@ describe("skills over Streamable HTTP", () => {
     // Tools are unchanged next to the skills.
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(["orders_refund"]);
+  });
+
+  it("declares a fixed catalog so clients do not wait on list changes", async () => {
+    const handler = createMcpHttpHandler(createSkillsEngine(), {
+      auth: { mode: "dangerously-disabled-for-development" },
+      skills: await inlineSkills(),
+    });
+    const transport = new StreamableHTTPClientTransport(
+      new URL(`${ORIGIN}/mcp`),
+      { fetch: (input, init) => handler(new Request(input, init)) },
+    );
+    const client = new Client(
+      { name: "skills-listen-test", version: "0.0.0-test" },
+      {
+        capabilities: {},
+        versionNegotiation: { mode: { pin: MODERN_REVISION } },
+        listChanged: { resources: { onChanged: () => undefined } },
+      },
+    );
+    openClients.push(client);
+
+    await client.connect(transport, { timeout: 2_000 });
+
+    expect(client.getServerCapabilities()?.resources).toMatchObject({
+      listChanged: false,
+    });
+    // An explicit subscription is acknowledged at once instead of being
+    // buffered until the stream ends.
+    const subscription = await client.listen(
+      { resourcesListChanged: true },
+      { timeout: 2_000 },
+    );
+    await subscription.close();
   });
 
   it("reads skill files as resources for a 2025-11-25 client", async () => {

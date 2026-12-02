@@ -353,9 +353,11 @@ paths such as `refund-policy/SKILL.md` to text or bytes. `prefix: "acme"` serves
 
 Clients on revision `2026-07-28` call `skills/list`, `skills/get`, and
 `resources/directory/read`, and verify each file against the size and SHA-256
-digest in its entry. Clients on `2025-11-25` read the same `skill://` files
-with `resources/read`. Without the option, nothing changes on the wire, and
-any value that a catalog function did not create is a `TypeError`.
+digest in its entry. Clients on `2025-11-25` list every `SKILL.md` with
+`resources/list` and read the same `skill://` files with `resources/read`. The
+catalog is fixed, so the server declares `resources.listChanged: false`.
+Without the option, nothing changes on the wire, and any value that a catalog
+function did not create is a `TypeError`.
 
 A skill that breaks a rule is skipped and passed to `onWarning`, which
 defaults to discarding the warning; `strict: true` instead rejects with an

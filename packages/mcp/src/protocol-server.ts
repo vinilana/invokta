@@ -410,6 +410,12 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
     }
   });
 
+  if (options.skills !== undefined) {
+    // A catalog is fixed for the server's lifetime (ADR 0057). Without this,
+    // the SDK advertises `resources.listChanged: true`, and clients open a
+    // `subscriptions/listen` stream for changes that never come.
+    server.registerCapabilities({ resources: { listChanged: false } });
+  }
   attachSkills(mcp, options.skills);
   return server;
 }
