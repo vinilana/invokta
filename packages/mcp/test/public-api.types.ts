@@ -333,6 +333,10 @@ expectTypeOf(createMcpSkills).toBeCallableWith(
 expectTypeOf(createMcpSkills).returns.toEqualTypeOf<Promise<McpSkills>>();
 expectTypeOf(loadMcpSkills).toBeCallableWith("./skills", { strict: true });
 expectTypeOf(loadMcpSkills).returns.toEqualTypeOf<Promise<McpSkills>>();
+// A structurally similar object is not a catalog.
+// @ts-expect-error McpSkills is only created by createMcpSkills or loadMcpSkills.
+const forgedSkills: McpSkills = { skills: [] };
+void forgedSkills;
 expectTypeOf(web.createMcpSkills).toEqualTypeOf(createMcpSkills);
 expectTypeOf<web.McpSkills>().toEqualTypeOf<McpSkills>();
 expectTypeOf<McpSkills["skills"]>().toEqualTypeOf<readonly McpSkillSummary[]>();
