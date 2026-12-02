@@ -148,7 +148,7 @@ container health checks. A healthy endpoint produces no output at all.
   `1..60000`.
 
 The probe sends one MCP `initialize` request over HTTP POST with the protocol
-version pinned by ADR 0006, and performs no retry, no redirect following, and no
+`2025-11-25` baseline version of ADR 0056, and performs no retry, no redirect following, and no
 connection reuse.
 
 | Expectation | Healthy when                                                                                | Unhealthy                                                             |

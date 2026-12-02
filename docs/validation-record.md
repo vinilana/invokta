@@ -595,3 +595,44 @@ each needs the `0.0.0` placeholder bootstrap and trusted publisher from
 CI, that bootstrap, the annotated tag's Verify job, and the protected npm
 environment. Registry integrity and a clean example `npm ci` must be checked
 again after publication.
+
+## MCP SDK v2 migration (2026-12-01)
+
+ADR 0056 replaces `@modelcontextprotocol/sdk` 1.32.2 with
+`@modelcontextprotocol/server`, `@modelcontextprotocol/client`, and
+`@modelcontextprotocol/core` 2.4.0 in `@invokta/mcp`. The review covered the
+v2 migration guide and the 2.x release notes: the split packages, string
+method names in `setRequestHandler`, `ProtocolError` and `SdkError` in place of
+`McpError`, the per-request `ctx.mcpReq` context, the era-aware
+`createMcpHandler` and `serveStdio` entries, issuer-bound OAuth client
+information, and the export-condition shims for Web runtimes.
+`LATEST_PROTOCOL_VERSION` remains `2025-11-25`; `2026-07-28` is reached through
+the modern era.
+
+The existing MCP suites pass unchanged in behavior, with two recorded
+differences: an unknown `MCP-Protocol-Version` is answered by the modern
+validation with `-32602`, and the web portability simulation resolves the
+`workerd` condition. New tests serve `2026-07-28` and `2025-11-25` clients
+from the same HTTP handler and stdio adapter, including progress and the falsy
+request IDs `0` and `""`. The examples keep the 1.32.2 SDK as clients.
+
+## Skills over MCP (2026-12-01)
+
+ADR 0057 serves agent skills with the official SDK's
+`io.modelcontextprotocol/skills` extension (SEP-2640) from
+`@modelcontextprotocol/server/ext/skills` 2.4.0, the same pinned SDK as ADR
+0056. The review covered the extension's catalog rules (folder name equals the
+frontmatter `name`, 512 files and 16 MiB per skill, symlinks skipped), the
+digest check on every file read, and the experimental status of its server
+wiring, which stays behind the opaque `McpSkills` handle.
+
+New tests list, get, read, and verify skills with the SDK's `SkillsClient`
+over HTTP on `2026-07-28` and over stdio from a folder, read a skill file as a
+resource from a `2025-11-25` client, check that an unauthenticated
+`skills/list` is refused with 401, and cover invalid options, strict loading,
+warnings, and symlinked files. The web portability simulation serves a skill
+from `@invokta/mcp/web` under the `workerd` condition.
+
+The `support-engine` example's MCP stdio entrypoint serves its `triage-ticket`
+skill to a `2026-07-28` `SkillsClient`, which verifies both files beside the
+unchanged `support_classify-ticket` tool.

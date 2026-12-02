@@ -17,6 +17,7 @@ while its own package owns ports, policies, limits, and outbound connectors.
 | --- | --- |
 | Learn the smallest complete path | `hello-engine` |
 | Inject dependencies and enforce domain authorization | `support-engine` |
+| Publish agent skills next to an engine's tools | `support-engine` |
 | Consume an engine from a private MCP harness | `support-harness` |
 | Call a remote MCP server through the client facade | `parallel-search` |
 | Build network-backed connectors behind domain ports | `crawl-engine`, `image-engine`, or `observability-engine` |
@@ -80,7 +81,9 @@ so review provider data handling and billing before running them.
   <Card title="Support Engine" icon="puzzle">
     Classify support tickets with injected repository, classifier, and
     permission ports. The example covers authorization, a declared domain
-    error, cancellation, and five entry points, including plain HTTP JSON.
+    error, cancellation, and five entry points, including plain HTTP JSON. Its
+    MCP entry points also publish a `triage-ticket` skill that tells clients
+    how to use the tool.
 
     [Open `support-engine`](https://github.com/vinilana/invokta/tree/main/examples/support-engine)
   </Card>

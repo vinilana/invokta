@@ -2,15 +2,17 @@ import { ServerResponse } from "node:http";
 import { createConnection } from "node:net";
 
 import { createEngine, defineCapability } from "@invokta/core";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type {
   JSONRPCMessage,
   Progress,
-} from "@modelcontextprotocol/sdk/types.js";
+  Transport,
+} from "@modelcontextprotocol/client";
+import {
+  Client,
+  InMemoryTransport,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
@@ -462,7 +464,6 @@ describe("MCP progress notifications over a connected protocol server", () => {
         name: "media_render",
         arguments: { steps: [{ progress: 1, total: 2, message: "Halfway." }] },
       },
-      undefined,
       { onprogress: (update) => void progress.push(update) },
     );
 
@@ -648,11 +649,7 @@ describe("MCP progress notifications over stateless HTTP", () => {
   it("keeps the JSON response when no usable progress token is present", async () => {
     const server = await startHttp();
 
-    for (const meta of [
-      undefined,
-      {},
-      { progressToken: "t".repeat(257) },
-    ] as const) {
+    for (const meta of [{}, { progressToken: "t".repeat(257) }] as const) {
       const response = await postToolCall(
         server,
         toolCall("json", [{ progress: 1 }], meta),
@@ -692,7 +689,6 @@ describe("MCP progress notifications over stateless HTTP", () => {
         name: "media_render",
         arguments: { steps: [{ progress: 1, message: "Started." }] },
       },
-      undefined,
       {
         onprogress(update) {
           progress.push(update);

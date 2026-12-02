@@ -9,16 +9,17 @@ import {
   type ExecutionSource,
   type Principal,
 } from "@invokta/core";
-import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
-  CallToolRequestSchema,
-  ErrorCode,
-  ListToolsRequestSchema,
-  McpError,
-} from "@modelcontextprotocol/sdk/types.js";
+  McpServer,
+  ProtocolError,
+  ProtocolErrorCode,
+  type Server,
+} from "@modelcontextprotocol/server";
+import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 
 import { createProgressForwarder, readProgressToken } from "./progress.js";
-import { ProtocolVersionServer } from "./protocol-version.js";
+import { protocolVersionFor } from "./protocol-version.js";
+import { attachSkills } from "./skills.js";
 import {
   createMcpToolCatalogReport,
   createMcpToolResult,
@@ -98,6 +99,8 @@ interface McpServerOptions {
    * notification now. While it returns `false`, at most one report is held.
    */
   readonly canSendProgress?: () => boolean;
+  /** A skill catalog served next to the tools (ADR 0057). */
+  readonly skills?: SkillCatalog;
 }
 
 interface McpObjectSchema extends Readonly<Record<string, unknown>> {
@@ -336,13 +339,15 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
   options: McpServerOptions,
   catalog: McpToolCatalog<Capabilities> = createMcpToolCatalog(engine),
 ): Server {
-  const server = new ProtocolVersionServer(
-    { name: engine.name, version: engine.version },
-    { capabilities: { tools: {} } },
-  );
+  // The tool handlers stay on the low-level server so capability Standard
+  // JSON Schemas remain authoritative (ADR 0056); the high-level wrapper only
+  // carries the skills extension's resource template (ADR 0057).
+  const mcp = new McpServer({ name: engine.name, version: engine.version });
+  const server = mcp.server;
+  server.registerCapabilities({ tools: {} });
 
   const visible = options.visible;
-  server.setRequestHandler(ListToolsRequestSchema, () => ({
+  server.setRequestHandler("tools/list", () => ({
     tools:
       visible === undefined
         ? Array.from(catalog.tools)
@@ -351,15 +356,15 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
           ),
   }));
 
-  server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+  server.setRequestHandler("tools/call", async (request, ctx) => {
     const capabilityId = catalog.capabilityIdForToolName(request.params.name);
     // A hidden tool is indistinguishable from a nonexistent one.
     if (
       capabilityId === undefined ||
       (visible !== undefined && !visible(capabilityId))
     ) {
-      throw new McpError(
-        ErrorCode.InvalidParams,
+      throw new ProtocolError(
+        ProtocolErrorCode.InvalidParams,
         `Tool ${request.params.name} not found`,
       );
     }
@@ -370,9 +375,9 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
         : createProgressForwarder(
             progressToken,
             (params) =>
-              extra.sendNotification({
+              ctx.mcpReq.notify({
                 method: "notifications/progress",
-                params,
+                params: { ...params },
               }),
             options.canSendProgress,
           );
@@ -385,15 +390,15 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
           principal: options.principal,
           signal:
             options.requestSignal === undefined
-              ? extra.signal
-              : AbortSignal.any([extra.signal, options.requestSignal]),
+              ? ctx.mcpReq.signal
+              : AbortSignal.any([ctx.mcpReq.signal, options.requestSignal]),
           ...(progress === undefined ? {} : { onProgress: progress.report }),
         },
       );
       const toolResult = catalog.toolResult(
         capabilityId,
         result as Readonly<Record<string, unknown>>,
-        server.protocolVersionFor(extra),
+        protocolVersionFor(server, ctx),
       );
       // The latest held report still precedes a successful result.
       progress?.finish();
@@ -405,5 +410,12 @@ export function createMcpServer<Capabilities extends CapabilityMap>(
     }
   });
 
+  if (options.skills !== undefined) {
+    // A catalog is fixed for the server's lifetime (ADR 0057). Without this,
+    // the SDK advertises `resources.listChanged: true`, and clients open a
+    // `subscriptions/listen` stream for changes that never come.
+    server.registerCapabilities({ resources: { listChanged: false } });
+  }
+  attachSkills(mcp, options.skills);
   return server;
 }

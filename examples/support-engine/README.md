@@ -125,6 +125,31 @@ deployment must replace it with the organization's existing IdP library, token
 introspection, or trusted identity proxy. The capability-level permission
 checker remains responsible for domain authorization.
 
+## Publish a skill with the tools
+
+Tools say what the engine can do; a skill says how and when to use them. The
+`skills/` folder holds one agent skill, `triage-ticket`: a `SKILL.md` that tells
+a client how to call `support_classify-ticket` and what to do with its answer,
+and `references/routing.md`, the queue for each category. `src/support-skills.ts`
+loads the folder with `loadMcpSkills(..., { strict: true })`, and both MCP
+entrypoints pass the catalog as `skills`:
+
+```ts
+await serveMcpStdio(engine, {
+  principal: localPrincipal,
+  skills: await loadSupportSkills(),
+});
+```
+
+A client on MCP revision `2026-07-28` finds the skill with `skills/list` and
+reads its files as `skill://triage-ticket/...` resources, each checked against
+the published SHA-256 digest; an older client finds `SKILL.md` with
+`resources/list` and reads the same files with `resources/read`. Add a skill by
+adding a folder whose name equals the `name` in its `SKILL.md` frontmatter. Over
+HTTP the skills sit behind the same bearer authentication as the tool, and every
+authenticated caller sees the same skills, so a skill must hold nothing a caller
+may not read. See [ADR 0057](../../docs/adr/0057-skills-over-mcp.md).
+
 ## Replace the deterministic adapters
 
 Implement `TicketRepository`, `TicketClassifier`, or `PermissionChecker`, then

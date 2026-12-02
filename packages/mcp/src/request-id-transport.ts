@@ -1,12 +1,10 @@
 import type {
+  JSONRPCMessage,
   MessageExtraInfo,
   RequestId,
-  JSONRPCMessage,
-} from "@modelcontextprotocol/sdk/types.js";
-import type {
   Transport,
   TransportSendOptions,
-} from "@modelcontextprotocol/sdk/shared/transport.js";
+} from "@modelcontextprotocol/server";
 
 function rewriteRequestIds(
   message: JSONRPCMessage,

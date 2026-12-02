@@ -9,8 +9,10 @@ import { Aside } from '@astrojs/starlight/components';
 official MCP SDK behind the adapter boundary. Every tool call executes through
 `engine.invoke`.
 
-The compatibility baseline is MCP `2025-11-25`; the approved TypeScript SDK is
-pinned to `1.32.2` in the package manifest.
+The compatibility baseline is MCP `2025-11-25`, and revision `2026-07-28` is
+served alongside it on stdio and HTTP. The approved TypeScript SDK packages
+(`@modelcontextprotocol/server`, `client`, and `core`) are pinned to `2.4.0` in
+the package manifest.
 
 ## Install
 
@@ -37,13 +39,16 @@ The package root exports:
 - `createMcpHttpHandler`, `McpHttpHandler`, and `McpHttpHandlerOptions`;
 - `McpHttpAuthOptions`;
 - `McpHttpAuthenticationRequest` and `McpHttpHeaderView`;
-- `McpHttpProtectedResourceMetadata`; and
-- `McpHttpServerAddress` and `McpHttpServerHandle`.
+- `McpHttpProtectedResourceMetadata`;
+- `McpHttpServerAddress` and `McpHttpServerHandle`; and
+- `createMcpSkills`, `loadMcpSkills`, `McpSkillsError`, and the `McpSkills`,
+  `McpSkillsOptions`, `McpSkillSummary`, and `McpSkillWarning` types.
 
 The portable `@invokta/mcp/web` subpath exports only `createMcpHttpHandler`,
 `McpHttpHandler`, `McpHttpHandlerOptions`, `McpHttpAuthOptions`,
 `McpHttpAuthenticationRequest`, `McpHttpHeaderView`,
-`McpHttpProtectedResourceMetadata`, and `McpToolNameCollisionError`.
+`McpHttpProtectedResourceMetadata`, `McpToolNameCollisionError`,
+`createMcpSkills`, `McpSkillsError`, and the skill catalog types.
 
 ## Tool mapping
 
@@ -163,9 +168,11 @@ schema's property order and each array's index order.
 | Absent optional property or empty array | Contributes nothing |
 | No block, or more than 16 planned values | The unchanged structured result and full JSON text fallback |
 
-Over stdio, the revision is the one `initialize` negotiated. Over HTTP, through
-`serveMcpHttp` or `createMcpHttpHandler`, it is the request's
-`MCP-Protocol-Version` header, or `2025-03-26` when the header is absent. A fallback is not an error result. A capability without a recognized
+A `2026-07-28` request carries its revision in its `_meta` envelope, and that
+revision applies. Otherwise, over stdio, the revision is the one `initialize`
+negotiated. Over HTTP, through `serveMcpHttp` or `createMcpHttpHandler`, it is
+the request's `MCP-Protocol-Version` header, or `2025-03-26` when the header is
+absent. A fallback is not an error result. A capability without a recognized
 form returns exactly what earlier versions returned. The adapter does not serve
 linked URIs through `resources/read` and produces no embedded resources or
 content annotations.
@@ -238,6 +245,7 @@ interface ServeMcpStdioOptions {
   readonly principal?: Principal | null;
   readonly maxReadBufferBytes?: number;
   readonly visibility?: McpCapabilityVisibility;
+  readonly skills?: McpSkills;
 }
 
 function serveMcpStdio<Capabilities extends CapabilityMap>(
@@ -297,6 +305,77 @@ and the tool-name collision check always cover the complete catalog.
 
 `@invokta/gateway` derives a predicate from its rules as `gateway.visibility`.
 
+## Skills
+
+```ts
+interface McpSkillsOptions {
+  readonly prefix?: string;
+  readonly strict?: boolean;
+  readonly onWarning?: (warning: McpSkillWarning) => void;
+}
+
+interface McpSkills {
+  readonly skills: readonly McpSkillSummary[];
+}
+
+interface McpSkillSummary {
+  readonly uri: string;
+  readonly name: string;
+  readonly description: string;
+  readonly fileCount: number;
+}
+
+function createMcpSkills(
+  files: Readonly<Record<string, string | Uint8Array>>,
+  options?: McpSkillsOptions,
+): Promise<McpSkills>;
+
+// Node.js entry point only.
+function loadMcpSkills(
+  directory: string,
+  options?: McpSkillsOptions,
+): Promise<McpSkills>;
+```
+
+```ts
+const skills = await loadMcpSkills("./skills", { strict: true });
+await serveMcpStdio(engine, { skills });
+```
+
+Every MCP adapter accepts an optional `skills` catalog and serves it with the
+MCP skills extension, `io.modelcontextprotocol/skills` (SEP-2640). A skill is a
+folder with a `SKILL.md` whose YAML frontmatter has a `name` equal to the
+folder name and a `description` that says when to use it, plus any supporting
+files; a skill holds at most 512 files and 16 MiB. `loadMcpSkills` reads a
+folder of skill folders; `createMcpSkills` takes a record of `/`-separated
+paths such as `refund-policy/SKILL.md` to text or bytes. `prefix: "acme"` serves
+`skill://acme/<skill>/…`.
+
+Clients on revision `2026-07-28` call `skills/list`, `skills/get`, and
+`resources/directory/read`, and verify each file against the size and SHA-256
+digest in its entry. Clients on `2025-11-25` list every `SKILL.md` with
+`resources/list` and read the same `skill://` files with `resources/read`. The
+catalog is fixed, so the server declares `resources.listChanged: false`.
+Without the option, nothing changes on the wire, and any value that a catalog
+function did not create is a `TypeError`.
+
+A skill that breaks a rule is skipped and passed to `onWarning`, which
+defaults to discarding the warning; `strict: true` instead rejects with an
+`McpSkillsError` whose `problems` lists every path and message. A folder
+catalog skips a skill that contains a symlink or another special file, keeps
+only metadata in memory, and checks every read against the published digest.
+
+<Aside type="caution" title="Skills are visible to every caller">
+  Over HTTP, skills sit behind the same boundary checks and authentication as
+  tools, but `visibility` filters tools only. Every authenticated caller of an
+  endpoint lists and reads the same skills.
+</Aside>
+
+The [`support-engine`](https://github.com/vinilana/invokta/tree/main/examples/support-engine)
+example publishes a `triage-ticket` skill beside its
+`support_classify-ticket` tool over stdio and HTTP, and its tests read the
+skill with the SDK's `SkillsClient`.
+
 ## `serveMcpHttp`
 
 ```ts
@@ -307,6 +386,7 @@ interface McpHttpHandlerOptions {
   readonly maxRequestBodyBytes?: number;
   readonly auth: McpHttpAuthOptions;
   readonly visibility?: McpCapabilityVisibility;
+  readonly skills?: McpSkills;
 }
 
 interface ServeMcpHttpOptions extends McpHttpHandlerOptions {
@@ -479,7 +559,11 @@ boundary maps to it as follows:
   `crypto.randomUUID`, and `AbortSignal.any` that the handler and the core use,
   but they are not run in CI. On Node.js the core refuses to load without
   `process.getBuiltinModule`; see ADR 0042 for its behavior on other hosts
-  without it.
+  without it. The official SDK picks its runtime shims through export
+  conditions: a host that forbids Node.js built-ins must resolve the `workerd`
+  or `browser` condition, as Cloudflare's tooling and edge bundlers do, while
+  Deno and Bun accept the default shim (ADR 0056). The test run uses
+  `--conditions=workerd`.
 </Aside>
 
 ## HTTP authentication

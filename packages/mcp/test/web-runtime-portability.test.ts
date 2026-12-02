@@ -81,6 +81,7 @@ describe("@invokta/mcp/web portability", () => {
       "protocol-version.ts",
       "request-id-transport.ts",
       "sha256.ts",
+      "skills.ts",
       "tool-content.ts",
       "tool-name.ts",
       "web.ts",
@@ -88,11 +89,9 @@ describe("@invokta/mcp/web portability", () => {
     expect([...external].filter((name) => isBuiltin(name))).toEqual([]);
     expect([...external].sort()).toEqual([
       "@invokta/core",
-      "@modelcontextprotocol/sdk/server/index.js",
-      "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js",
-      "@modelcontextprotocol/sdk/shared/auth.js",
-      "@modelcontextprotocol/sdk/shared/transport.js",
-      "@modelcontextprotocol/sdk/types.js",
+      "@modelcontextprotocol/core",
+      "@modelcontextprotocol/server",
+      "@modelcontextprotocol/server/ext/skills",
     ]);
     for (const module of graph.keys()) {
       const text = readFileSync(new URL(module, sourceRoot), "utf8");
@@ -100,10 +99,12 @@ describe("@invokta/mcp/web portability", () => {
     }
   });
 
-  it("serves tools without Node.js built-ins, host introspection, or eval", () => {
+  it("serves tools and skills without Node.js built-ins, host introspection, or eval", () => {
     const result = spawnSync(
       process.execPath,
       [
+        // Workers runtimes resolve the SDK's `workerd` export condition.
+        "--conditions=workerd",
         "--disallow-code-generation-from-strings",
         "--import",
         hostSimulation,
@@ -149,6 +150,19 @@ describe("@invokta/mcp/web portability", () => {
         },
       },
       unauthorized: { status: 401, challenge: "Bearer" },
+      skill: {
+        status: 200,
+        body: {
+          result: {
+            contents: [
+              {
+                uri: "skill://support-triage/SKILL.md",
+                text: expect.stringContaining("Call support_inspect first."),
+              },
+            ],
+          },
+        },
+      },
     });
   });
 

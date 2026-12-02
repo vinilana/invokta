@@ -1,13 +1,10 @@
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   DEFAULT_NEGOTIATED_PROTOCOL_VERSION,
-  InitializeRequestSchema,
+  PROTOCOL_VERSION_META_KEY,
+  type Server,
+  type ServerContext,
   SUPPORTED_PROTOCOL_VERSIONS,
-} from "@modelcontextprotocol/sdk/types.js";
-
-// Derived from `Server` so this module reaches no further SDK module.
-type SetRequestHandlerArguments = Parameters<Server["setRequestHandler"]>;
-type ServerRequestExtra = Parameters<SetRequestHandlerArguments[1]>[1];
+} from "@modelcontextprotocol/server";
 
 function supportedProtocolVersion(value: unknown): string | undefined {
   return typeof value === "string" &&
@@ -17,45 +14,27 @@ function supportedProtocolVersion(value: unknown): string | undefined {
 }
 
 /**
- * A protocol server that knows which MCP revision governs each request, so a
- * tool result only uses content block types that revision defines (ADR 0044).
+ * The MCP revision that governs one request, so a tool result only uses
+ * content block types that revision defines (ADR 0044).
  *
- * The SDK negotiates the revision in its `initialize` handler, which its
- * constructor registers through `setRequestHandler`, but it does not expose
- * the result. This override wraps that handler without replacing the SDK's
- * negotiation and records the revision it returned.
+ * A 2026-07-28 request names its revision in the per-request envelope the SDK
+ * has already validated. A stateless 2025-era HTTP request carries it in the
+ * `MCP-Protocol-Version` header, which the SDK transport has also validated.
+ * A 2025-era stdio request uses the revision negotiated by `initialize`. A
+ * request without any of them uses the revision the specification assumes.
  */
-export class ProtocolVersionServer extends Server {
-  #negotiatedProtocolVersion: string | undefined;
-
-  override setRequestHandler(
-    ...[requestSchema, handler]: SetRequestHandlerArguments
-  ): void {
-    if ((requestSchema as unknown) !== InitializeRequestSchema) {
-      super.setRequestHandler(requestSchema, handler);
-      return;
-    }
-    super.setRequestHandler(requestSchema, async (request, extra) => {
-      const result = await handler(request, extra);
-      this.#negotiatedProtocolVersion = supportedProtocolVersion(
-        (result as { readonly protocolVersion?: unknown }).protocolVersion,
-      );
-      return result;
-    });
-  }
-
-  /**
-   * Stateless HTTP requests carry their revision in the `MCP-Protocol-Version`
-   * header, which the SDK transport has already validated; a request without
-   * it uses the revision the specification assumes. A stdio request uses the
-   * revision negotiated by `initialize`.
-   */
-  protocolVersionFor(extra: ServerRequestExtra): string {
-    const headers = extra.requestInfo?.headers;
-    const version =
-      headers === undefined
-        ? this.#negotiatedProtocolVersion
-        : supportedProtocolVersion(headers["mcp-protocol-version"]);
-    return version ?? DEFAULT_NEGOTIATED_PROTOCOL_VERSION;
-  }
+export function protocolVersionFor(server: Server, ctx: ServerContext): string {
+  // The public envelope type hides its wire-only keys.
+  const envelope = ctx.mcpReq.envelope as
+    | Readonly<Record<string, unknown>>
+    | undefined;
+  const version =
+    supportedProtocolVersion(envelope?.[PROTOCOL_VERSION_META_KEY]) ??
+    (ctx.http?.req === undefined
+      ? // Deprecated only for 2026-07-28 requests, which the envelope covers.
+        supportedProtocolVersion(server.getNegotiatedProtocolVersion())
+      : supportedProtocolVersion(
+          ctx.http.req.headers.get("mcp-protocol-version"),
+        ));
+  return version ?? DEFAULT_NEGOTIATED_PROTOCOL_VERSION;
 }

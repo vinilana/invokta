@@ -5,8 +5,10 @@ import {
   beginMcpOAuthAuthorization,
   connectMcpClient,
   createMcpHttpHandler,
+  createMcpSkills,
   inspectMcpOAuth,
   isForbiddenMcpClientHeader,
+  loadMcpSkills,
   type McpClientConnection,
   McpClientError,
   type McpClientOperationOptions,
@@ -24,9 +26,15 @@ import {
   type McpOAuthAuthorizationOptions,
   type McpOAuthClientAuthentication,
   type McpOAuthClientTarget,
+  type McpOAuthFinishOptions,
   type McpOAuthInspection,
   type McpOAuthStep,
   type McpOAuthStepName,
+  type McpSkills,
+  McpSkillsError,
+  type McpSkillsOptions,
+  type McpSkillSummary,
+  type McpSkillWarning,
   type McpToolCatalogReport,
   type McpToolContentWarning,
   type McpToolContentWarningCode,
@@ -130,6 +138,14 @@ declare const oauthAuthorization: McpOAuthAuthorization;
 expectTypeOf(oauthAuthorization.authorizationUrl).toEqualTypeOf<string>();
 expectTypeOf(oauthAuthorization.finish("authorization-code")).toEqualTypeOf<
   Promise<McpClientConnection>
+>();
+expectTypeOf(
+  oauthAuthorization.finish("authorization-code", {
+    issuer: "https://issuer.example.test",
+  }),
+).toEqualTypeOf<Promise<McpClientConnection>>();
+expectTypeOf<McpOAuthFinishOptions["issuer"]>().toEqualTypeOf<
+  string | undefined
 >();
 expectTypeOf(oauthAuthorization.close()).toEqualTypeOf<Promise<void>>();
 
@@ -305,3 +321,40 @@ createMcpHttpHandler(engine, {
 
 // @ts-expect-error The portable entry point does not include the Node.js listener.
 web.serveMcpHttp;
+
+// Skills over MCP (ADR 0057): an opaque catalog handle, no SDK types.
+expectTypeOf(createMcpSkills).toBeCallableWith(
+  {
+    "refund-policy/SKILL.md": "---",
+    "refund-policy/logo.png": new Uint8Array(),
+  },
+  { prefix: "acme", strict: true, onWarning: () => undefined },
+);
+expectTypeOf(createMcpSkills).returns.toEqualTypeOf<Promise<McpSkills>>();
+expectTypeOf(loadMcpSkills).toBeCallableWith("./skills", { strict: true });
+expectTypeOf(loadMcpSkills).returns.toEqualTypeOf<Promise<McpSkills>>();
+// A structurally similar object is not a catalog.
+// @ts-expect-error McpSkills is only created by createMcpSkills or loadMcpSkills.
+const forgedSkills: McpSkills = { skills: [] };
+void forgedSkills;
+expectTypeOf(web.createMcpSkills).toEqualTypeOf(createMcpSkills);
+expectTypeOf<web.McpSkills>().toEqualTypeOf<McpSkills>();
+expectTypeOf<McpSkills["skills"]>().toEqualTypeOf<readonly McpSkillSummary[]>();
+expectTypeOf<McpSkillSummary>().toEqualTypeOf<{
+  readonly uri: string;
+  readonly name: string;
+  readonly description: string;
+  readonly fileCount: number;
+}>();
+expectTypeOf<McpSkillsError["problems"]>().toEqualTypeOf<
+  readonly McpSkillWarning[]
+>();
+expectTypeOf<ServeMcpStdioOptions["skills"]>().toEqualTypeOf<
+  McpSkills | undefined
+>();
+expectTypeOf<McpHttpHandlerOptions["skills"]>().toEqualTypeOf<
+  McpSkills | undefined
+>();
+
+// @ts-expect-error The portable entry point does not read folders.
+web.loadMcpSkills;

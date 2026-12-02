@@ -120,9 +120,10 @@ Capabilities published by an engine are deprecated with the capability-level
   in a minor release, and from 1.0 only in a major release.
 - **Module format.** Packages are native ESM only
   ([ADR 0004](./adr/0004-esm-monorepo-and-package-boundaries.md)).
-- **MCP protocol.** The baseline revision is `2025-11-25`, implemented through
-  the official SDK pinned exactly in `@invokta/mcp`
-  ([ADR 0006](./adr/0006-isolated-official-mcp-sdk-and-protocol-2025-11-25.md)).
+- **MCP protocol.** The baseline revision is `2025-11-25`, and revision
+  `2026-07-28` is served alongside it, implemented through the official SDK
+  pinned exactly in `@invokta/mcp`
+  ([ADR 0056](./adr/0056-mcp-sdk-v2-and-protocol-2026-07-28.md)).
   Every SDK update is reviewed for protocol support, used subpaths, release
   notes, and security fixes, and must pass the MCP conformance tests. An SDK
   update that keeps the baseline may ship in any release. A baseline change is
