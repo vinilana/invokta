@@ -447,24 +447,17 @@
     "@types/koa-compose" "*"
     "@types/node" "*"
 
-"@types/node@*":
-  version "26.4.1"
-  resolved "https://registry.yarnpkg.com/@types/node/-/node-26.4.1.tgz#3d8dc80515894958448ee266cf5d6bc3e5205bd5"
-  integrity sha512-k97ENvZWtvA6yqz5/FS6a7duDgOPEeOQOc2iKS/nY6mX6qJUKtLnWzQS+Xj6tXweyj6ZcTAK2Qecetnvi9nCLA==
-  dependencies:
-    undici-types "~8.3.0"
-
-"@types/node@26.6.11":
+"@types/node@*", "@types/node@26.6.11":
   version "26.6.11"
   resolved "https://registry.yarnpkg.com/@types/node/-/node-26.6.11.tgz#17799a1ddc1edfc99222a906a0952b3c9be8794a"
   integrity sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==
   dependencies:
     undici-types "~8.9.0"
 
-"@types/oidc-provider@^9.15.0":
-  version "9.15.0"
-  resolved "https://registry.yarnpkg.com/@types/oidc-provider/-/oidc-provider-9.15.0.tgz#3fdfdfaf3d14b2495558304c45d4bb70d18f343e"
-  integrity sha512-1PlE+aFi09ppHNkMLb99aNEEZa7vc0/dStBzodUUn3IJuyWdfqNIKrsLFHfMQCKaW+3/0dqgzfAasnSIVeoVlw==
+"@types/oidc-provider@^9.16.0":
+  version "9.16.0"
+  resolved "https://registry.yarnpkg.com/@types/oidc-provider/-/oidc-provider-9.16.0.tgz#e3b3f0e6011bd7fd8eda211d0c29c9993b65621b"
+  integrity sha512-z0MiqYdjyzmHznxxkr8SSsJxMns7hfqcciS3qfnrQRAGh5YfcyC7h7T3sANVVtXjS3c/i3D0Brk6drB1uPBerQ==
   dependencies:
     "@types/keygrip" "*"
     "@types/koa" "*"
@@ -1136,12 +1129,12 @@ isexe@^2.0.0:
   resolved "https://registry.yarnpkg.com/isexe/-/isexe-2.0.0.tgz#e8fbf374dc556ff8947a10dcb0572d633f2cfa10"
   integrity sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==
 
-jose@6.2.18, jose@^6.1.3, jose@^6.2.18:
+jose@6.2.18:
   version "6.2.18"
   resolved "https://registry.yarnpkg.com/jose/-/jose-6.2.18.tgz#81428d8ed8f7fc9332025836b4ec2d4365a67afb"
   integrity sha512-doV4thUwgkrycJH4yLeqwTGIIZphHl+pk7CPReuMIhYhncmgzdko85MaCG4YQFTxqMFr1/oEH32tZuKKovcDEg==
 
-jose@^6.2.17:
+jose@^6.1.3, jose@^6.2.17, jose@^6.2.18:
   version "6.2.19"
   resolved "https://registry.yarnpkg.com/jose/-/jose-6.2.19.tgz#c7a81823ad688f0291bcc34ce72b4719d0d0a2c7"
   integrity sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==
@@ -1378,10 +1371,10 @@ obug@^3.0.0:
   resolved "https://registry.yarnpkg.com/obug/-/obug-3.0.0.tgz#2ddfc17d1c1dd8c825eebd127099da307c919299"
   integrity sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==
 
-oidc-provider@~9.15.1:
-  version "9.15.1"
-  resolved "https://registry.yarnpkg.com/oidc-provider/-/oidc-provider-9.15.1.tgz#69461d867371acde7522125a24bd5565dc782944"
-  integrity sha512-27bW0bbGdw+kC36uISUohDBgvQ0CjTbbZyyvP9JtLpSR22+YYjc5gqxG0RVWqK5tgVfodLO0nxtXTMhTIiLkdw==
+oidc-provider@~9.16.0:
+  version "9.16.0"
+  resolved "https://registry.yarnpkg.com/oidc-provider/-/oidc-provider-9.16.0.tgz#91ac3abaf9dddabd1ef30e507679142aaf8bcd2e"
+  integrity sha512-sOQVamZ1ueAPcBmgzWPcF5vyWuCzqxK5OnAg/PxUZZJy6B6lk3J26ks0+9LcwDLA0K9n6iaYGVMO7hKGEEtoDQ==
   dependencies:
     debug "^4.4.3"
     jose "^6.2.17"
@@ -1804,11 +1797,6 @@ typescript@7.0.2:
     "@typescript/typescript-sunos-x64" "7.0.2"
     "@typescript/typescript-win32-arm64" "7.0.2"
     "@typescript/typescript-win32-x64" "7.0.2"
-
-undici-types@~8.3.0:
-  version "8.3.0"
-  resolved "https://registry.yarnpkg.com/undici-types/-/undici-types-8.3.0.tgz#44e9fc9f3244648cdea35e4f9bb2d681e9410809"
-  integrity sha512-j375ScV60dom+YkPFIfTLcOiPxkN/buHz5GobjLhixFuANaNs3C9l4GmrWqejgXWJ7BbJcFYpTEUkS1Ge8bpZQ==
 
 undici-types@~8.9.0:
   version "8.9.0"

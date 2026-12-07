@@ -42,7 +42,7 @@
     "@invokta/installer": "0.10.0",
     "@invokta/mcp": "0.10.0",
     "jose": "^6.2.18",
-    "oidc-provider": "~9.15.1",
+    "oidc-provider": "~9.16.0",
     "pg": "^8.23.1",
     "zod": "4.6.7"
   },
@@ -51,7 +51,7 @@
     "@invokta/devtools": "0.10.0",
     "@invokta/tooling": "0.10.0",
     "@types/node": "26.6.11",
-    "@types/oidc-provider": "^9.15.0",
+    "@types/oidc-provider": "^9.16.0",
     "@types/pg": "^8.23.1",
     "typescript": "7.0.2",
     "vite": "8.4.0",
