@@ -49,7 +49,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "ajv": "8.20.0",
     "typescript": "7.0.2",
-    "vite": "8.4.0",
+    "vite": "8.4.1",
     "vitest": "5.1.2",
     "zod": "4.6.7"
   }

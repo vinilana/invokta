@@ -36,6 +36,6 @@
     "prepack": "npm run --silent build"
   },
   "dependencies": {
-    "jose": "6.2.18"
+    "jose": "6.2.19"
   }
 }
