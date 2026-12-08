@@ -1,6 +1,6 @@
 # Validation record
 
-- Last reviewed: 2026-11-18
+- Last reviewed: 2026-12-08
 - Public API changes: standalone atomic capability and capability-library
   creators accepted in ADR 0014; engine and capability-library agent
   instruction aliases accepted in ADR 0015; generated development skills
@@ -595,3 +595,55 @@ each needs the `0.0.0` placeholder bootstrap and trusted publisher from
 CI, that bootstrap, the annotated tag's Verify job, and the protected npm
 environment. Registry integrity and a clean example `npm ci` must be checked
 again after publication.
+
+## Release 0.10.1 preparation (2026-12-08)
+
+0.10.1 is a patch release with no public API change. Since 0.10.0 the
+published packages changed in three dependencies: `create-invokta-engine`
+moves its exact `tar` pin from 7.5.22 to 8.1.4 (#170), `@invokta/auth-jwt`
+pins `jose` 6.2.19, and `@invokta/installer` uses `@clack/prompts` 1.9.0
+(#157). The `tar` move closes every advisory published against `tar` 7 since
+2026-12-02, which have no fix on the 7.x line. `tar` 8 replaced the
+event-emitting parser, so the example archive pre-scan now pushes the gunzipped
+archive through the pull-based parser and still rejects raw header paths that
+fail the path checks, entries `tar` would ignore, and entry types outside the
+allowed set. The Windows archive-path step sets
+`INVOKTA_TEST_ARCHIVE_PLATFORM=win32`, which passes `platform: "win32"` to
+both the pre-scan parser and the extractor, because `tar` 8 dropped the
+`TESTING_TAR_FAKE_PLATFORM` switch. Removing the raw header path check makes
+exactly the two Windows alias tests fail under that setting.
+
+This run moves all 14 packages, their exact internal pins, the example
+manifests, `CLIENT_VERSION` in `@invokta/mcp`, `INSTRUMENTATION_VERSION` in
+`@invokta/otel`, and the assertions that pin them from 0.10.0 to 0.10.1. It
+dates the changelog entry and records the `jose` 6.2.19 pin on the
+`@invokta/auth-jwt` reference page. It changes metadata, documentation, and a
+lockfile only, so it uses the documentation/tooling exception to a new RED
+test; the `tar` port carried its own tests in #170.
+
+The gates ran on Node.js 24.20.0, npm 11.19.0, and Yarn 1.22.22, with the
+release changes staged. The frozen-lockfile installs passed. `yarn run check`
+passed 274 test files with 4,256 tests and 2 skipped, the Windows
+archive-path test passed its 31 tests, and `yarn validate` in `apps/docs`
+passed. The root, documentation, and example audits report zero
+vulnerabilities. `yarn release:pack` passes all 14 package dry-runs and
+`yarn release:verify` passes for all 14 packages. `git diff --cached --check`
+is clean.
+
+The example's standalone lockfile locked SHA-512 values for `@invokta/mcp`
+and `@invokta/devtools` 0.10.0 that differed from the registry's, so an
+isolated `npm ci` of the example failed with `EINTEGRITY` before #170
+replaced them with the registry values. For 0.10.1 a clean clone was installed
+with the frozen lockfile, built, and packed; the same procedure on the
+`v0.10.0` tag reproduced the registry's SHA-512 for all seven packages the
+example uses. The lockfile now carries the 0.10.1 values for those seven
+packages and the `@clack/core` 1.6.0, `@clack/prompts` 1.9.0, and `sisteransi`
+2.0.1 entries the installer now needs; every other entry is untouched.
+Isolated `npm ci --ignore-scripts --no-audit --no-fund` with the seven Invokta
+entries resolved to the local tarballs and an empty cache verified every
+integrity value and installed 203 packages; a copy with one altered value
+failed with `EINTEGRITY`.
+
+Publication remains subject to the release PR CI, the annotated tag's Verify
+job, and the protected npm environment. Registry integrity and a clean example
+`npm ci` must be checked again after publication.
