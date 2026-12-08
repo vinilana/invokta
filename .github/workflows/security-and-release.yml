@@ -41,7 +41,7 @@ jobs:
 
       - name: Verify Windows example archive paths
         env:
-          TESTING_TAR_FAKE_PLATFORM: win32
+          INVOKTA_TEST_ARCHIVE_PLATFORM: win32
         run: yarn vitest run packages/create-invokta-engine/test/example.test.ts
 
       - name: Audit dependencies
