@@ -13,7 +13,11 @@ import { dirname, join, posix, relative, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip } from "node:zlib";
-import { x as extractTar, Parser as TarParser } from "tar";
+import {
+  type EntryData,
+  extract as extractTar,
+  Parser as TarParser,
+} from "tar";
 
 import { CreatorError } from "./errors.js";
 import {
@@ -84,7 +88,15 @@ export interface CreateExampleProjectOptions {
   readonly fetch?: ExampleFetch;
   /** Optional limit overrides for focused tests. */
   readonly limits?: Partial<ExampleRuntimeLimits>;
+  /**
+   * Archive path platform for focused tests. Defaults to the host platform,
+   * which is what node-tar uses when the option is absent.
+   */
+  readonly archivePlatform?: ExampleArchivePlatform;
 }
+
+/** Path conventions node-tar applies while reading an archive. */
+export type ExampleArchivePlatform = "posix" | "win32";
 
 function countScalars(value: string): number {
   let count = 0;
@@ -791,94 +803,78 @@ function isInSelectedSubtree(
 }
 
 /**
- * node-tar silently skips unsupported typeflags (e.g. SparseFile) before
- * filter/onentry. Parse with the same Parser so PAX/directory size semantics
- * stay aligned, inspect the Header path before ReadEntry applies Windows
- * separator normalization, and fail closed when an ignored or unsupported
- * entry would be retained in the selected subtree.
+ * node-tar skips unsupported typeflags (devices, FIFOs, sparse files) during
+ * extraction, some of them before `filter` runs. Parse with the same
+ * Parser so PAX/directory size semantics stay aligned, inspect the Header path
+ * before EntryData applies Windows separator normalization, and fail closed
+ * when an ignored or unsupported entry would be retained in the selected
+ * subtree.
  */
 async function assertArchiveHeadersSafe(
   archivePath: string,
   info: ExampleRepoInfo,
+  platform: ExampleArchivePlatform | undefined,
 ): Promise<void> {
   let rejected = false;
+  let ended = false;
   let rootPath: string | undefined;
   const prefix =
     info.filePath === ""
       ? []
       : info.filePath.split("/").filter((segment) => segment !== "");
-  await new Promise<void>((resolve, reject) => {
-    const source = createReadStream(archivePath);
-    const gunzip = createGunzip();
-    const parser = new TarParser();
-    let settled = false;
-    const settle = (error?: CreatorError): void => {
-      if (settled) return;
-      settled = true;
-      if (error) reject(error);
-      else resolve();
-    };
-    const settleFailed = (): void => {
-      settle(new CreatorError("EXAMPLE_FAILED"));
-    };
+  const parser = new TarParser(platform === undefined ? {} : { platform });
 
-    source.on("error", settleFailed);
-    gunzip.on("error", settleFailed);
-    parser.on("error", settleFailed);
+  const inspect = (entry: EntryData): void => {
+    const type = readEntryType(entry) ?? "";
+    const entryPath = String(entry.path ?? "");
+    const rawEntryPath = readRawEntryPath(entry);
+    if (
+      entryPath === "" ||
+      rawEntryPath === undefined ||
+      isUnsafeArchivePath(rawEntryPath) ||
+      isUnsafeArchivePath(entryPath)
+    ) {
+      rejected = true;
+      return;
+    }
+    rootPath ??= archiveRootPath(entryPath);
+    if (rootPath === undefined) {
+      rejected = true;
+      return;
+    }
+    if (
+      isInSelectedSubtree(entryPath, rootPath, prefix) &&
+      (entry.ignore || !allowedPreScanEntryTypes.has(type))
+    ) {
+      rejected = true;
+    }
+  };
 
-    parser.on("entry", (entry) => {
-      const type = readEntryType(entry) ?? "";
-      const entryPath = String((entry as { path?: unknown }).path ?? "");
-      const rawEntryPath = readRawEntryPath(entry);
-      if (
-        entryPath === "" ||
-        rawEntryPath === undefined ||
-        isUnsafeArchivePath(rawEntryPath) ||
-        isUnsafeArchivePath(entryPath)
-      ) {
-        rejected = true;
-      } else {
-        rootPath ??= archiveRootPath(entryPath);
-        if (
-          rootPath === undefined ||
-          (!allowedPreScanEntryTypes.has(type) &&
-            isInSelectedSubtree(entryPath, rootPath, prefix))
-        ) {
-          rejected = true;
+  const drain = (): void => {
+    for (let event = parser.next(); event !== undefined; ) {
+      if (event.type === "entry") inspect(event.entry);
+      else if (event.type === "end") ended = true;
+      event = parser.next();
+    }
+  };
+
+  try {
+    await pipeline(
+      createReadStream(archivePath),
+      createGunzip(),
+      async (source: AsyncIterable<Uint8Array>) => {
+        for await (const chunk of source) {
+          parser.push(chunk);
+          drain();
         }
-      }
-      entry.resume();
-    });
-
-    parser.on("ignoredEntry", (entry) => {
-      const entryPath = String((entry as { path?: unknown }).path ?? "");
-      const rawEntryPath = readRawEntryPath(entry);
-      if (
-        entryPath === "" ||
-        rawEntryPath === undefined ||
-        isUnsafeArchivePath(rawEntryPath) ||
-        isUnsafeArchivePath(entryPath)
-      ) {
-        rejected = true;
-      } else {
-        rootPath ??= archiveRootPath(entryPath);
-        if (
-          rootPath === undefined ||
-          isInSelectedSubtree(entryPath, rootPath, prefix)
-        ) {
-          rejected = true;
-        }
-      }
-      entry.resume();
-    });
-
-    parser.on("end", () => {
-      if (rejected) settleFailed();
-      else settle();
-    });
-
-    source.pipe(gunzip).pipe(parser);
-  });
+        parser.end();
+        drain();
+      },
+    );
+  } catch {
+    failedExample();
+  }
+  if (rejected || !ended) failedExample();
 }
 
 function rememberRetainedDirectories(
@@ -909,8 +905,9 @@ async function extractRepository(
   stagingDirectory: string,
   info: ExampleRepoInfo,
   limits: ExampleRuntimeLimits,
+  platform: ExampleArchivePlatform | undefined,
 ): Promise<void> {
-  await assertArchiveHeadersSafe(archivePath, info);
+  await assertArchiveHeadersSafe(archivePath, info, platform);
 
   let rootPath: string | null = null;
   let rejected = false;
@@ -933,30 +930,7 @@ async function extractRepository(
       cwd: stagingDirectory,
       strict: true,
       preservePaths: false,
-      onentry(entry) {
-        if (rejected) {
-          entry.resume();
-          return;
-        }
-        const posixPath = entry.path;
-        if (isUnsafeArchivePath(posixPath)) {
-          markRejected();
-          entry.resume();
-          return;
-        }
-        if (rootPath === null) {
-          rootPath = archiveRootPath(posixPath) ?? null;
-        }
-        if (
-          rootPath !== null &&
-          isInSelectedSubtree(posixPath, rootPath, prefix) &&
-          !(entryIsDirectory(entry) || entryIsRegularFile(entry))
-        ) {
-          markRejected();
-          entry.resume();
-          return;
-        }
-      },
+      ...(platform === undefined ? {} : { platform }),
       filter(path, entry) {
         if (rejected) return false;
         const posixPath = path;
@@ -1069,7 +1043,13 @@ export async function createExampleProject(
       archivePath,
       limits,
     );
-    await extractRepository(archivePath, extractDirectory, info, limits);
+    await extractRepository(
+      archivePath,
+      extractDirectory,
+      info,
+      limits,
+      options.archivePlatform,
+    );
 
     const packageJsonPath = join(extractDirectory, "package.json");
     try {

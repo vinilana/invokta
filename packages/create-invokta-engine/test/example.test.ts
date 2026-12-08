@@ -18,12 +18,36 @@ import {
   sanitizeDiagnosticDetail,
 } from "../src/errors.js";
 import {
-  createExampleProject,
+  type CreateExampleProjectOptions,
+  createExampleProject as createExampleProjectOnHost,
+  type ExampleArchivePlatform,
   type ExampleFetch,
   type ExampleRepoInfo,
   parseExampleReference,
   resolveExampleReference,
 } from "../src/example.js";
+
+/**
+ * CI reruns this file with INVOKTA_TEST_ARCHIVE_PLATFORM=win32 so every
+ * extraction case also runs with node-tar's Windows path conventions.
+ */
+const archivePlatform = readArchivePlatform(
+  process.env.INVOKTA_TEST_ARCHIVE_PLATFORM,
+);
+
+function readArchivePlatform(
+  value: string | undefined,
+): ExampleArchivePlatform | undefined {
+  if (value === undefined || value === "") return undefined;
+  if (value === "posix" || value === "win32") return value;
+  throw new Error(`Unsupported INVOKTA_TEST_ARCHIVE_PLATFORM: ${value}`);
+}
+
+function createExampleProject(options: CreateExampleProjectOptions) {
+  return createExampleProjectOnHost(
+    archivePlatform === undefined ? options : { ...options, archivePlatform },
+  );
+}
 
 const temporaryDirectories: string[] = [];
 

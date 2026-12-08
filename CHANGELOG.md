@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Security
+
+- `create-invokta-engine` moves its pinned `tar` dependency from 7.5.24 to
+  8.1.4, the first major line with fixes for the symlink containment, PAX
+  header, NUL-truncation, and extraction-deadlock advisories published against
+  `tar` 7 since December 2, 2026. The example archive pre-scan now drives the
+  pull-based `tar` 8 parser and keeps the same fail-closed checks for raw
+  header paths, ignored entry types, and Windows path aliases.
+
 ## [0.10.0] - 2026-11-22
 
 ### Added
