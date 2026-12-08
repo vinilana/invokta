@@ -117,7 +117,7 @@ describe("createStarterFiles", () => {
     expect(source).not.toContain("packages/deploy/src");
     expect(source).not.toContain("../deploy/");
     expect(manifest.dependencies).toEqual({
-      "@invokta/deploy": "0.10.0",
+      "@invokta/deploy": "0.10.1",
       tar: "8.1.4",
       yaml: "2.9.1",
     });

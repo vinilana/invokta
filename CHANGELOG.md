@@ -7,9 +7,28 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-08
+
+This patch release carries security and dependency fixes only; no public API
+changes.
+
+### Changed
+
+- `@invokta/auth-jwt` pins `jose` 6.2.19 instead of 6.2.15, and
+  `@invokta/installer` uses `@clack/prompts` 1.9.0 instead of 1.8.1.
+- The authentication examples use `jose` 6.2.19, and the self-hosted OAuth
+  example uses `oidc-provider` 9.16 and `vite` 8.4.1.
+
+### Fixed
+
+- The self-hosted OAuth example's standalone `package-lock.json` locked
+  integrity values for `@invokta/mcp` and `@invokta/devtools` 0.10.0 that did
+  not match the published tarballs, so an isolated `npm ci` of the example
+  failed. It now locks the 0.10.1 packages.
+
 ### Security
 
-- `create-invokta-engine` moves its pinned `tar` dependency from 7.5.24 to
+- `create-invokta-engine` moves its pinned `tar` dependency from 7.5.22 to
   8.1.4, the first major line with fixes for the symlink containment, PAX
   header, NUL-truncation, and extraction-deadlock advisories published against
   `tar` 7 since December 2, 2026. The example archive pre-scan now drives the
@@ -876,7 +895,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The deploy toolkit generates reviewable artifacts but does not build images or
   deploy them to a hosting provider.
 
-[Unreleased]: https://github.com/vinilana/invokta/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/vinilana/invokta/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/vinilana/invokta/releases/tag/v0.10.1
 [0.10.0]: https://github.com/vinilana/invokta/releases/tag/v0.10.0
 [0.9.1]: https://github.com/vinilana/invokta/releases/tag/v0.9.1
 [0.9.0]: https://github.com/vinilana/invokta/releases/tag/v0.9.0
