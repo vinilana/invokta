@@ -1,6 +1,6 @@
 # Validation record
 
-- Last reviewed: 2026-12-08
+- Last reviewed: 2026-12-09
 - Public API changes: standalone atomic capability and capability-library
   creators accepted in ADR 0014; engine and capability-library agent
   instruction aliases accepted in ADR 0015; generated development skills
@@ -688,3 +688,45 @@ from `@invokta/mcp/web` under the `workerd` condition.
 The `support-engine` example's MCP stdio entrypoint serves its `triage-ticket`
 skill to a `2026-07-28` `SkillsClient`, which verifies both files beside the
 unchanged `support_classify-ticket` tool.
+
+## Release 0.11.0 preparation (2026-12-09)
+
+0.11.0 is a minor release. Since 0.10.1, `@invokta/mcp` moved from
+`@modelcontextprotocol/sdk` 1.32.2 to the SDK 2.4.0 `server`, `client`, and
+`core` packages, serves MCP revision `2026-07-28` beside `2025-11-25`, accepts
+the RFC 9207 `iss` callback parameter, and serves skills over MCP (#160,
+ADR 0056 and ADR 0057). The migration and the skills work carried their own
+tests in #160; the "MCP SDK v2 migration" and "Skills over MCP" sections above
+record them.
+
+This run moves all 14 packages, their exact internal pins, the example
+manifests, `CLIENT_VERSION` in `@invokta/mcp`, `INSTRUMENTATION_VERSION` in
+`@invokta/otel`, and the assertions that pin them from 0.10.1 to 0.11.0, and
+dates the changelog entry. It changes metadata, documentation, and a lockfile
+only, so it uses the documentation/tooling exception to a new RED test.
+
+The gates ran on Node.js 24.22.3, npm 11.19.1, and Yarn 1.22.22. The
+frozen-lockfile installs passed. `yarn run check` passed 276 test files with
+4,290 tests and 2 skipped, the Windows archive-path test passed its 31 tests,
+and `yarn validate` in `apps/docs` passed. The root, documentation, and
+example audits report zero vulnerabilities. `yarn release:pack` passes all 14
+package dry-runs and `yarn release:verify` passes for all 14 packages.
+`git diff --check` is clean.
+
+The self-hosted OAuth example's standalone lockfile was regenerated for
+0.11.0. A clean clone of the release commit was installed with the frozen
+lockfile, built, and packed with `npm pack`, the same procedure that
+reproduced the registry's SHA-512 values for 0.10.0. npm resolved the example
+against those seven tarballs, and the lockfile now carries their 0.11.0
+SHA-512 values with registry URLs. Because `@invokta/mcp` no longer depends on
+`@modelcontextprotocol/sdk`, the lockfile drops that package and the Express,
+Hono, and Ajv trees it pulled in, and adds the `@modelcontextprotocol`
+`client`, `core`, and `server` 2.4.0 entries; every other entry is untouched.
+Isolated `npm ci --ignore-scripts --no-audit --no-fund` with the seven Invokta
+entries resolved to the local tarballs and an empty cache verified every
+integrity value and installed 144 packages with zero audit findings; a copy
+with one altered value failed with `EINTEGRITY`.
+
+Publication remains subject to the release PR CI, the annotated tag's Verify
+job, and the protected npm environment. Registry integrity and a clean example
+`npm ci` must be checked again after publication.

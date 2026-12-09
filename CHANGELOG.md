@@ -7,6 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-09
+
+This minor release moves `@invokta/mcp` to the MCP SDK v2, serves the
+`2026-07-28` protocol revision, and serves agent skills over MCP. Existing
+`2025-11-25` clients keep the same behavior; see Changed for the error-code
+and Web runtime notes.
+
 ### Added
 
 - Skills over MCP (SEP-2640): `serveMcpStdio`, `serveMcpHttp`, and
@@ -40,6 +47,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `listTools` results; a rejected dynamic client registration is
   `AUTHENTICATION_FAILED` and an authorization server issuer mismatch is
   `PROTOCOL_ERROR` (ADR 0056, superseding ADR 0006).
+- The self-hosted OAuth example's standalone `package-lock.json` locks the
+  0.11.0 packages and the MCP SDK 2.4.0 packages they now depend on.
 
 ## [0.10.1] - 2026-12-08
 
@@ -929,7 +938,8 @@ changes.
 - The deploy toolkit generates reviewable artifacts but does not build images or
   deploy them to a hosting provider.
 
-[Unreleased]: https://github.com/vinilana/invokta/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/vinilana/invokta/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/vinilana/invokta/releases/tag/v0.11.0
 [0.10.1]: https://github.com/vinilana/invokta/releases/tag/v0.10.1
 [0.10.0]: https://github.com/vinilana/invokta/releases/tag/v0.10.0
 [0.9.1]: https://github.com/vinilana/invokta/releases/tag/v0.9.1
