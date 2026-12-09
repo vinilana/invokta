@@ -24,7 +24,7 @@
     "test": "vitest run test"
   },
   "dependencies": {
-    "@invokta/core": "0.10.1",
+    "@invokta/core": "0.11.0",
     "zod": "4.6.7"
   }
 }
